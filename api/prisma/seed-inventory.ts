@@ -5,7 +5,8 @@
  *   pnpm db:seed:inventory <archivo.csv> <fecha YYYY-MM-DD> <email del admin>
  *
  * It checks the whole table first and writes nothing if any row is wrong.
- * Then, in one transaction, it creates the missing categories and products,
+ * Then, in one transaction, it creates the missing categories, active
+ * ingredients and products,
  * each product's minimum in each greenhouse and one INITIAL movement per row.
  * It refuses to run when INITIAL movements already exist.
  */
@@ -61,7 +62,7 @@ async function main(): Promise<void> {
   if (!parsed.ok && !parsed.rows.length) throw new Abort(parsed.errors);
   const { rows } = parsed;
 
-  const [initials, admin, greenhouses, categories, products] =
+  const [initials, admin, greenhouses, categories, ingredients, products] =
     await Promise.all([
       prisma.stockMovement.count({
         where: { type: StockMovementType.INITIAL },
@@ -71,12 +72,15 @@ async function main(): Promise<void> {
       }),
       prisma.greenhouse.findMany({ select: { id: true, name: true } }),
       prisma.productCategory.findMany({ select: { id: true, name: true } }),
+      prisma.activeIngredient.findMany({
+        select: { id: true, name: true, category: { select: { name: true } } },
+      }),
       prisma.product.findMany({
         select: {
           id: true,
           name: true,
           unit: true,
-          category: { select: { name: true } },
+          ingredient: { select: { name: true } },
         },
       }),
     ]);
@@ -94,19 +98,28 @@ async function main(): Promise<void> {
   const dbErrors = checkInventory(rows, {
     greenhouses: greenhouses.map((g) => g.name),
     categories: categories.map((c) => c.name),
+    ingredients: ingredients.map((i) => ({
+      name: i.name,
+      category: i.category.name,
+    })),
     products: products
       .filter((p): p is typeof p & { unit: StockUnit } =>
         (STOCK_UNITS as readonly string[]).includes(p.unit),
       )
-      .map((p) => ({ name: p.name, category: p.category.name, unit: p.unit })),
+      .map((p) => ({
+        name: p.name,
+        ingredient: p.ingredient.name,
+        unit: p.unit,
+      })),
   });
   const errors = byLine([...(parsed.ok ? [] : parsed.errors), ...dbErrors]);
   if (errors.length) throw new Abort(errors);
 
   const greenhouseIds = new Map(greenhouses.map((g) => [g.name, g.id]));
   const categoryIds = new Map(categories.map((c) => [c.name, c.id]));
+  const ingredientIds = new Map(ingredients.map((i) => [i.name, i.id]));
   const productIds = new Map(products.map((p) => [p.name, p.id]));
-  const created = { categories: 0, products: 0 };
+  const created = { categories: 0, ingredients: 0, products: 0 };
 
   await prisma.$transaction(
     async (tx) => {
@@ -119,19 +132,35 @@ async function main(): Promise<void> {
         throw new Abort(['Otro proceso ya cargó el inventario inicial']);
       }
       for (const row of rows) {
-        let categoryId = categoryIds.get(row.category);
-        if (!categoryId) {
-          categoryId = (
-            await tx.productCategory.create({ data: { name: row.category } })
+        let ingredientId = ingredientIds.get(row.ingredient);
+        if (!ingredientId) {
+          let categoryId = categoryIds.get(row.category);
+          if (!categoryId) {
+            categoryId = (
+              await tx.productCategory.create({ data: { name: row.category } })
+            ).id;
+            categoryIds.set(row.category, categoryId);
+            created.categories++;
+          }
+          ingredientId = (
+            await tx.activeIngredient.create({
+              data: { name: row.ingredient, categoryId },
+            })
           ).id;
-          categoryIds.set(row.category, categoryId);
-          created.categories++;
+          ingredientIds.set(row.ingredient, ingredientId);
+          created.ingredients++;
         }
         let productId = productIds.get(row.product);
         if (!productId) {
           productId = (
             await tx.product.create({
-              data: { name: row.product, categoryId, unit: row.unit },
+              data: {
+                name: row.product,
+                ingredientId,
+                concentration: row.concentration,
+                brand: row.brand,
+                unit: row.unit,
+              },
             })
           ).id;
           productIds.set(row.product, productId);
@@ -161,7 +190,8 @@ async function main(): Promise<void> {
 
   console.log(
     `Inventario inicial cargado al ${date}: ${rows.length} filas, ` +
-      `nuevos: ${created.products} ${created.products === 1 ? 'producto' : 'productos'} y ` +
+      `nuevos: ${created.products} ${created.products === 1 ? 'producto' : 'productos'}, ` +
+      `${created.ingredients} ${created.ingredients === 1 ? 'ingrediente activo' : 'ingredientes activos'} y ` +
       `${created.categories} ${created.categories === 1 ? 'categoría' : 'categorías'}.`,
   );
 }

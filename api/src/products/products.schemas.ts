@@ -47,10 +47,40 @@ export const updateCategorySchema = z.object({
 });
 export type UpdateCategory = z.infer<typeof updateCategorySchema>;
 
+/** Its products take its category. */
+export const createIngredientSchema = z.object({
+  name: name(80),
+  categoryId: z.uuid('Elige una categoría'),
+});
+export type CreateIngredient = z.infer<typeof createIngredientSchema>;
+
+export const updateIngredientSchema = z.object({
+  name: name(80).optional(),
+  categoryId: z.uuid('Elige una categoría').optional(),
+  active: z.boolean().optional(),
+});
+export type UpdateIngredient = z.infer<typeof updateIngredientSchema>;
+
+/** Percent of the main ingredient; null clears it. */
+const concentration = z
+  .number('Escribe la concentración')
+  .positive('La concentración debe ser mayor que 0')
+  .max(100, 'La concentración va hasta 100 %')
+  .nullable();
+/** Empty clears it. */
+const brand = z
+  .string()
+  .trim()
+  .max(80)
+  .transform((value) => value || null)
+  .nullable();
+
 /** A product starts with no stock: it comes in with its entries (PLAN §14). */
 export const createProductSchema = z.object({
   name: name(120),
-  categoryId: z.uuid('Elige una categoría'),
+  ingredientId: z.uuid('Elige el ingrediente activo'),
+  concentration: concentration.default(null),
+  brand: brand.default(null),
   unit: z.enum(STOCK_UNITS, 'Elige la unidad'),
   minimums: minimumsSchema.default([]),
 });
@@ -59,7 +89,9 @@ export type CreateProduct = z.infer<typeof createProductSchema>;
 /** The unit is fixed once created: the ledger is written in it. */
 export const updateProductSchema = z.object({
   name: name(120).optional(),
-  categoryId: z.uuid().optional(),
+  ingredientId: z.uuid('Elige el ingrediente activo').optional(),
+  concentration: concentration.optional(),
+  brand: brand.optional(),
   minimums: minimumsSchema.optional(),
   active: z.boolean().optional(),
 });

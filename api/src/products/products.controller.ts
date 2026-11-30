@@ -23,6 +23,8 @@ import {
   costQuerySchema,
   type CreateCategory,
   createCategorySchema,
+  type CreateIngredient,
+  createIngredientSchema,
   type CreateProduct,
   createProductSchema,
   type StockAdjustment,
@@ -31,6 +33,8 @@ import {
   stockEntrySchema,
   type UpdateCategory,
   updateCategorySchema,
+  type UpdateIngredient,
+  updateIngredientSchema,
   type UpdateProduct,
   updateProductSchema,
 } from './products.schemas.js';
@@ -56,7 +60,7 @@ export class ProductsController {
 }
 
 /**
- * Catalog, stock entries and adjustments: admin and engineers (PLAN §14).
+ * Catalog (products, active ingredients and categories), stock entries and adjustments: admin and engineers (PLAN §14).
  * Engineers enter the price of each entry (from the invoice) but never see
  * prices or averages afterwards; costs stay admin only.
  */
@@ -131,6 +135,23 @@ export class AdminProductsController {
     @CurrentUser() user: AuthUser,
   ): Promise<ProductDetail> {
     return detailForRole(await this.products.adjust(id, body, user.id), user);
+  }
+
+  @Post('active-ingredients')
+  async createIngredient(
+    @Body({ schema: createIngredientSchema }) body: CreateIngredient,
+    @CurrentUser() user: AuthUser,
+  ): Promise<AdminProducts> {
+    return forRole(await this.products.createIngredient(body), user);
+  }
+
+  @Patch('active-ingredients/:id')
+  async updateIngredient(
+    @Param('id', { schema: uuidParam }) id: string,
+    @Body({ schema: updateIngredientSchema }) body: UpdateIngredient,
+    @CurrentUser() user: AuthUser,
+  ): Promise<AdminProducts> {
+    return forRole(await this.products.updateIngredient(id, body), user);
   }
 
   @Post('product-categories')

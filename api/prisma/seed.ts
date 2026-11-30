@@ -167,7 +167,11 @@ async function main() {
   }
 
   for (const name of PRODUCT_CATEGORIES) {
-    await prisma.productCategory.upsert({ where: { name }, update: {}, create: { name } });
+    await prisma.productCategory.upsert({
+      where: { name },
+      update: {},
+      create: { name },
+    });
   }
 
   console.log('Seed completed');

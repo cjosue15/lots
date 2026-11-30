@@ -14,20 +14,36 @@ import { fromDbDate, todayInPeru, toDbDate } from '../common/peru-date.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   CreateCategory,
+  CreateIngredient,
   CreateProduct,
   StockAdjustment,
   StockEntry,
   UpdateCategory,
+  UpdateIngredient,
   UpdateProduct,
 } from './products.schemas.js';
 import { convert, round, sameKind } from './units.js';
 
-/** What engineers see when picking a product: never prices. */
-export interface CatalogProduct {
+export interface NamedRef {
+  id: string;
+  name: string;
+}
+
+/** Name (commercial), main active ingredient and the category that comes with it. */
+export interface ProductInfo {
   id: string;
   name: string;
   unit: DoseUnit;
-  category: { id: string; name: string };
+  ingredient: NamedRef;
+  /** Percent of the main ingredient. */
+  concentration: number | null;
+  brand: string | null;
+  /** The ingredient's. */
+  category: NamedRef;
+}
+
+/** What engineers see when picking a product: never prices. */
+export interface CatalogProduct extends ProductInfo {
   /** In the greenhouse of the lot being logged. */
   stock: number;
 }
@@ -56,11 +72,7 @@ export interface GreenhouseStock {
   initialDate: string | null;
 }
 
-export interface AdminProduct {
-  id: string;
-  name: string;
-  unit: DoseUnit;
-  category: { id: string; name: string };
+export interface AdminProduct extends ProductInfo {
   active: boolean;
   /** Weighted average of the INITIAL and ENTRY prices of all greenhouses, per product unit. */
   averageCost: number | null;
@@ -72,12 +84,22 @@ export interface AdminCategory {
   id: string;
   name: string;
   active: boolean;
+  ingredientCount: number;
+}
+
+export interface AdminIngredient {
+  id: string;
+  name: string;
+  active: boolean;
+  category: NamedRef;
   productCount: number;
 }
 
 export interface AdminProducts {
   greenhouses: GreenhouseRef[];
   products: AdminProduct[];
+  /** By category, then name. */
+  ingredients: AdminIngredient[];
   categories: AdminCategory[];
 }
 
@@ -136,9 +158,36 @@ const productSelect = {
   id: true,
   name: true,
   unit: true,
+  concentration: true,
+  brand: true,
   active: true,
-  category: { select: { id: true, name: true } },
+  ingredient: {
+    select: {
+      id: true,
+      name: true,
+      category: { select: { id: true, name: true } },
+    },
+  },
 } satisfies Prisma.ProductSelect;
+
+type ProductRow = Prisma.ProductGetPayload<{ select: typeof productSelect }>;
+
+/** Grouped as the field asks for them: category, main ingredient, then name. */
+const productOrder = [
+  { ingredient: { category: { name: 'asc' } } },
+  { ingredient: { name: 'asc' } },
+  { name: 'asc' },
+] satisfies Prisma.ProductOrderByWithRelationInput[];
+
+function productInfo({
+  ingredient: { category, ...ingredient },
+  active: _active,
+  ...row
+}: ProductRow): ProductInfo {
+  return { ...row, ingredient, category };
+}
+
+const INGREDIENT_TAKEN = 'Ya existe un ingrediente activo con ese nombre';
 
 const UNIT_KIND: Record<DoseUnit, string> = {
   L: 'volumen (L o ml)',
@@ -166,27 +215,34 @@ export class ProductsService {
 
     const products = await this.prisma.product.findMany({
       where: { active: true },
-      orderBy: [{ category: { name: 'asc' } }, { name: 'asc' }],
+      orderBy: productOrder,
       select: productSelect,
     });
     const stock = await this.stockByKey(
       products.map((p) => p.id),
       lot.greenhouseId,
     );
-    return products.map(({ id, name, unit, category }) => ({
-      id,
-      name,
-      unit,
-      category,
-      stock: stock.get(stockKey(id, lot.greenhouseId)) ?? 0,
+    return products.map((row) => ({
+      ...productInfo(row),
+      stock: stock.get(stockKey(row.id, lot.greenhouseId)) ?? 0,
     }));
   }
 
   async adminList(): Promise<AdminProducts> {
-    const [products, categories, greenhouses] = await Promise.all([
+    const [products, ingredients, categories, greenhouses] = await Promise.all([
       this.prisma.product.findMany({
-        orderBy: [{ category: { name: 'asc' } }, { name: 'asc' }],
+        orderBy: productOrder,
         select: productSelect,
+      }),
+      this.prisma.activeIngredient.findMany({
+        orderBy: [{ category: { name: 'asc' } }, { name: 'asc' }],
+        select: {
+          id: true,
+          name: true,
+          active: true,
+          category: { select: { id: true, name: true } },
+          _count: { select: { products: true } },
+        },
       }),
       this.prisma.productCategory.findMany({
         orderBy: { name: 'asc' },
@@ -194,7 +250,7 @@ export class ProductsService {
           id: true,
           name: true,
           active: true,
-          _count: { select: { products: true } },
+          _count: { select: { ingredients: true } },
         },
       }),
       this.greenhouses(),
@@ -207,13 +263,18 @@ export class ProductsService {
     return {
       greenhouses,
       products: products.map((row) => ({
-        ...row,
+        ...productInfo(row),
+        active: row.active,
         averageCost: costs.get(row.id) ?? null,
         greenhouses: greenhouseStocks(row.id, greenhouses, figures),
       })),
+      ingredients: ingredients.map(({ _count, ...ingredient }) => ({
+        ...ingredient,
+        productCount: _count.products,
+      })),
       categories: categories.map(({ _count, ...category }) => ({
         ...category,
-        productCount: _count.products,
+        ingredientCount: _count.ingredients,
       })),
     };
   }
@@ -293,7 +354,8 @@ export class ProductsService {
     );
 
     return {
-      ...row,
+      ...productInfo(row),
+      active: row.active,
       averageCost: averageCost(movements),
       greenhouses: greenhouseStocks(id, greenhouses, figures),
       movements: ledger.reverse(),
@@ -301,13 +363,15 @@ export class ProductsService {
   }
 
   async create(body: CreateProduct): Promise<ProductDetail> {
-    await this.assertCategory(body.categoryId);
+    await this.assertIngredient(body.ingredientId);
     await this.assertGreenhouses(body.minimums.map((m) => m.greenhouseId));
     const product = await this.uniqueName(() =>
       this.prisma.product.create({
         data: {
           name: body.name,
-          categoryId: body.categoryId,
+          ingredientId: body.ingredientId,
+          concentration: body.concentration,
+          brand: body.brand,
           unit: body.unit,
           minimums: { create: body.minimums },
         },
@@ -317,8 +381,11 @@ export class ProductsService {
   }
 
   async update(id: string, body: UpdateProduct): Promise<ProductDetail> {
-    await this.assertProduct(id);
-    if (body.categoryId) await this.assertCategory(body.categoryId);
+    const product = await this.assertProduct(id);
+    // The current one stays valid even if it was deactivated since.
+    if (body.ingredientId && body.ingredientId !== product.ingredientId) {
+      await this.assertIngredient(body.ingredientId);
+    }
     const { minimums = [], ...data } = body;
     await this.assertGreenhouses(minimums.map((m) => m.greenhouseId));
     await this.uniqueName(() =>
@@ -385,6 +452,34 @@ export class ProductsService {
       },
     });
     return this.detail(id);
+  }
+
+  async createIngredient(body: CreateIngredient): Promise<AdminProducts> {
+    await this.assertCategory(body.categoryId);
+    await this.uniqueName(
+      () => this.prisma.activeIngredient.create({ data: body }),
+      INGREDIENT_TAKEN,
+    );
+    return this.adminList();
+  }
+
+  async updateIngredient(
+    id: string,
+    body: UpdateIngredient,
+  ): Promise<AdminProducts> {
+    const ingredient = await this.prisma.activeIngredient.findUnique({
+      where: { id },
+    });
+    if (!ingredient)
+      throw new NotFoundException('El ingrediente activo no existe');
+    if (body.categoryId && body.categoryId !== ingredient.categoryId) {
+      await this.assertCategory(body.categoryId);
+    }
+    await this.uniqueName(
+      () => this.prisma.activeIngredient.update({ where: { id }, data: body }),
+      INGREDIENT_TAKEN,
+    );
+    return this.adminList();
   }
 
   async createCategory({ name }: CreateCategory): Promise<AdminProducts> {
@@ -548,6 +643,15 @@ export class ProductsService {
     const product = await this.prisma.product.findUnique({ where: { id } });
     if (!product) throw new NotFoundException('El producto no existe');
     return product;
+  }
+
+  private async assertIngredient(id: string): Promise<void> {
+    const ingredient = await this.prisma.activeIngredient.findUnique({
+      where: { id },
+    });
+    if (!ingredient?.active) {
+      throw new NotFoundException('El ingrediente activo no existe');
+    }
   }
 
   private async assertCategory(id: string, mustBeActive = true): Promise<void> {

@@ -11,7 +11,13 @@ export interface InventoryRow {
   line: number;
   greenhouse: string;
   product: string;
+  /** Main active ingredient. */
+  ingredient: string;
+  /** The ingredient's. */
   category: string;
+  /** Percent of the ingredient; null when the cell is empty. */
+  concentration: number | null;
+  brand: string | null;
   unit: StockUnit;
   quantity: number;
   unitCost: number;
@@ -22,8 +28,10 @@ export interface InventoryRow {
 export interface InventoryContext {
   greenhouses: string[];
   categories: string[];
-  /** Existing products: their category and unit must match the table's. */
-  products: { name: string; category: string; unit: StockUnit }[];
+  /** Existing ingredients: their category must match the table's. */
+  ingredients: { name: string; category: string }[];
+  /** Existing products: their ingredient and unit must match the table's. */
+  products: { name: string; ingredient: string; unit: StockUnit }[];
 }
 
 /**
@@ -37,12 +45,21 @@ export type ParseResult =
 const COLUMNS = {
   greenhouse: 'invernadero',
   product: 'producto',
+  ingredient: 'ingrediente activo',
   category: 'categoria',
+  concentration: 'concentracion',
+  brand: 'marca',
   unit: 'unidad',
   quantity: 'cantidad',
   unitCost: 'costo unitario',
   minStock: 'stock minimo',
 } as const;
+
+/** Their cells may be empty, and the columns themselves may be left out. */
+const OPTIONAL = new Set<keyof typeof COLUMNS>(['concentration', 'brand']);
+
+const EXPECTED =
+  'Invernadero, Producto, Ingrediente activo, Categoría, Concentración, Marca, Unidad, Cantidad, Costo unitario, Stock mínimo';
 
 const UNITS: Record<string, StockUnit> = {
   L: 'L',
@@ -112,8 +129,9 @@ export function parseCsv(text: string): { line: number; fields: string[] }[] {
 
 /**
  * Turns the CSV into rows and checks everything that does not need the
- * database: columns, units, numbers, repeated rows and products whose category
- * or unit differ between rows. Every problem is reported at once.
+ * database: columns, units, numbers, repeated rows, products whose ingredient,
+ * concentration, brand or unit differ between rows, and ingredients whose
+ * category does. Every problem is reported at once.
  */
 export function parseInventory(text: string): ParseResult {
   const [header, ...records] = parseCsv(text);
@@ -128,13 +146,13 @@ export function parseInventory(text: string): ParseResult {
     string,
   ][]) {
     index[key] = names.indexOf(column);
-    if (index[key] === -1) missing.push(column);
+    if (index[key] === -1 && !OPTIONAL.has(key)) missing.push(column);
   }
   if (missing.length) {
     return {
       ok: false,
       errors: [
-        `Faltan columnas: ${missing.join(', ')}. Se esperan: Invernadero, Producto, Categoría, Unidad, Cantidad, Costo unitario, Stock mínimo`,
+        `Faltan columnas: ${missing.join(', ')}. Se esperan: ${EXPECTED} (concentración y marca pueden ir vacías)`,
       ],
       rows: [],
     };
@@ -156,7 +174,21 @@ export function parseInventory(text: string): ParseResult {
 
     const greenhouse = required('greenhouse', 'el invernadero');
     const product = required('product', 'el producto');
+    const ingredient = required('ingredient', 'el ingrediente activo');
     const category = required('category', 'la categoría');
+    const concentrationText = cell('concentration').replace(/%$/, '').trim();
+    const concentration = concentrationText
+      ? parseNumber(concentrationText)
+      : null;
+    if (
+      concentrationText &&
+      (concentration === null || concentration <= 0 || concentration > 100)
+    ) {
+      rowErrors.push(
+        'la concentración debe ser un porcentaje mayor que 0 y hasta 100 (o vacía)',
+      );
+    }
+    const brand = cell('brand') || null;
     const unitText = required('unit', 'la unidad');
     const unit = UNITS[unitText.toUpperCase()];
     if (unitText && !unit)
@@ -184,7 +216,10 @@ export function parseInventory(text: string): ParseResult {
       line,
       greenhouse,
       product,
+      ingredient,
       category,
+      concentration,
+      brand,
       unit,
       quantity: quantity!,
       unitCost: unitCost!,
@@ -194,6 +229,7 @@ export function parseInventory(text: string): ParseResult {
 
   const seen = new Map<string, number>();
   const firstOf = new Map<string, InventoryRow>();
+  const firstIngredient = new Map<string, InventoryRow>();
   for (const row of rows) {
     const key = `${normalize(row.greenhouse)}|${normalize(row.product)}`;
     const repeated = seen.get(key);
@@ -219,11 +255,35 @@ export function parseInventory(text: string): ParseResult {
           `Fila ${row.line}: ${row.product} está en ${row.unit} y en la fila ${first.line} en ${first.unit}; un producto tiene una sola unidad`,
         );
       }
-      if (first.category !== row.category) {
+      if (first.ingredient !== row.ingredient) {
         errors.push(
-          `Fila ${row.line}: ${row.product} es "${row.category}" y en la fila ${first.line} "${first.category}"; un producto tiene una sola categoría`,
+          `Fila ${row.line}: ${row.product} tiene "${row.ingredient}" y en la fila ${first.line} "${first.ingredient}"; un producto tiene un solo ingrediente activo principal`,
         );
       }
+      if (first.concentration !== row.concentration) {
+        errors.push(
+          `Fila ${row.line}: ${row.product} tiene otra concentración que en la fila ${first.line}; escribe la misma en todas sus filas`,
+        );
+      }
+      if (first.brand !== row.brand) {
+        errors.push(
+          `Fila ${row.line}: ${row.product} tiene otra marca que en la fila ${first.line}; escribe la misma en todas sus filas`,
+        );
+      }
+    }
+
+    // The category belongs to the ingredient: the same for all its rows.
+    const ingredient = firstIngredient.get(normalize(row.ingredient));
+    if (!ingredient) {
+      firstIngredient.set(normalize(row.ingredient), row);
+    } else if (ingredient.ingredient !== row.ingredient) {
+      errors.push(
+        `Fila ${row.line}: "${row.ingredient}" está escrito distinto en la fila ${ingredient.line} ("${ingredient.ingredient}"); escríbelo igual en todas las filas`,
+      );
+    } else if (ingredient.category !== row.category) {
+      errors.push(
+        `Fila ${row.line}: ${row.ingredient} es "${row.category}" y en la fila ${ingredient.line} "${ingredient.category}"; un ingrediente activo tiene una sola categoría`,
+      );
     }
   }
 
@@ -240,8 +300,9 @@ export function byLine(errors: string[]): string[] {
 
 /**
  * Checks the rows against the database: greenhouses must exist with that
- * exact name, and products that already exist must keep their unit and
- * category. New categories and products are fine (the seed creates them),
+ * exact name, products that already exist must keep their unit and
+ * ingredient, and ingredients that already exist their category. New
+ * categories, ingredients and products are fine (the seed creates them),
  * unless they only differ from an existing one in accents or capitals.
  */
 export function checkInventory(
@@ -255,6 +316,7 @@ export function checkInventory(
     context.products.map((p) => [normalize(p.name), p]),
   );
   const categories = new Set(context.categories);
+  const ingredients = new Map(context.ingredients.map((i) => [i.name, i]));
 
   for (const row of rows) {
     if (!greenhouses.has(row.greenhouse)) {
@@ -279,6 +341,21 @@ export function checkInventory(
         );
       }
     }
+    const ingredient = ingredients.get(row.ingredient);
+    if (ingredient && ingredient.category !== row.category) {
+      errors.push(
+        `Fila ${row.line}: ${row.ingredient} ya existe en la categoría "${ingredient.category}", no en "${row.category}"`,
+      );
+    } else if (!ingredient) {
+      const close = context.ingredients.find(
+        (i) => normalize(i.name) === normalize(row.ingredient),
+      );
+      if (close) {
+        errors.push(
+          `Fila ${row.line}: ya existe el ingrediente activo "${close.name}"; escríbelo igual (aquí dice "${row.ingredient}")`,
+        );
+      }
+    }
     const existing = products.get(row.product);
     if (!existing) {
       const close = productsByNormalized.get(normalize(row.product));
@@ -294,9 +371,9 @@ export function checkInventory(
         `Fila ${row.line}: ${row.product} ya existe en ${existing.unit}, no en ${row.unit}`,
       );
     }
-    if (existing.category !== row.category) {
+    if (existing.ingredient !== row.ingredient) {
       errors.push(
-        `Fila ${row.line}: ${row.product} ya existe en la categoría "${existing.category}", no en "${row.category}"`,
+        `Fila ${row.line}: ${row.product} ya existe con el ingrediente activo "${existing.ingredient}", no "${row.ingredient}"`,
       );
     }
   }

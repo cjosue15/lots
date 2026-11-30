@@ -12,9 +12,22 @@ import { round } from './units.js';
 export interface ProductCost {
   productId: string;
   name: string;
+  /** Its main active ingredient. */
+  ingredient: string;
+  concentration: number | null;
   unit: DoseUnit;
   /** Total used, in the product's unit. */
   quantity: number;
+  cost: number;
+}
+
+/**
+ * What the products of one main ingredient cost together. No quantity: their
+ * concentrations and units differ, so it does not add up.
+ */
+export interface IngredientCost {
+  ingredientId: string;
+  name: string;
   cost: number;
 }
 
@@ -22,6 +35,8 @@ export interface CycleCost {
   total: number;
   /** Most expensive first. */
   products: ProductCost[];
+  /** Most expensive first. */
+  ingredients: IngredientCost[];
 }
 
 export interface CycleCostRow {
@@ -43,13 +58,22 @@ export interface CostReport {
   cycles: CycleCostRow[];
   /** Most expensive first. */
   products: ProductCost[];
+  /** Most expensive first. */
+  ingredients: IngredientCost[];
 }
 
 const applicationSelect = {
   productId: true,
   date: true,
   quantity: true,
-  product: { select: { name: true, unit: true } },
+  product: {
+    select: {
+      name: true,
+      unit: true,
+      concentration: true,
+      ingredient: { select: { id: true, name: true } },
+    },
+  },
   actionLogProduct: {
     select: {
       actionLog: {
@@ -99,7 +123,11 @@ export class CostsService {
       actionLogProduct: { actionLog: { cycleId } },
     });
     const products = byProduct(priced);
-    return { total: sum(products.map((p) => p.cost)), products };
+    return {
+      total: sum(products.map((p) => p.cost)),
+      products,
+      ingredients: byIngredient(priced),
+    };
   }
 
   /** Applications dated between `from` and `to` (both optional, inclusive). */
@@ -145,7 +173,12 @@ export class CostsService {
           b.cycle.number - a.cycle.number,
       );
     const products = byProduct(priced);
-    return { total: sum(products.map((p) => p.cost)), cycles: rows, products };
+    return {
+      total: sum(products.map((p) => p.cost)),
+      cycles: rows,
+      products,
+      ingredients: byIngredient(priced),
+    };
   }
 
   /** Application movements matching `where`, each with its cost. */
@@ -203,6 +236,8 @@ function byProduct(
     const product = products.get(row.productId) ?? {
       productId: row.productId,
       name: row.product.name,
+      ingredient: row.product.ingredient.name,
+      concentration: row.product.concentration,
       unit: row.product.unit,
       quantity: 0,
       cost: 0,
@@ -212,6 +247,23 @@ function byProduct(
     products.set(row.productId, product);
   }
   return [...products.values()].sort((a, b) => b.cost - a.cost);
+}
+
+function byIngredient(
+  priced: { row: ApplicationRow; cost: number }[],
+): IngredientCost[] {
+  const ingredients = new Map<string, IngredientCost>();
+  for (const { row, cost } of priced) {
+    const { id, name } = row.product.ingredient;
+    const ingredient = ingredients.get(id) ?? {
+      ingredientId: id,
+      name,
+      cost: 0,
+    };
+    ingredient.cost = round(ingredient.cost + cost, 2);
+    ingredients.set(id, ingredient);
+  }
+  return [...ingredients.values()].sort((a, b) => b.cost - a.cost);
 }
 
 function sum(values: number[]): number {

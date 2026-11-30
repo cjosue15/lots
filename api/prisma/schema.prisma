@@ -169,21 +169,39 @@ model ProductCategory {
   name   String  @unique
   active Boolean @default(true)
 
+  ingredients ActiveIngredient[]
+}
+
+/// What the field asks for ("Magnesio"). Products are grouped by their main
+/// one; the category belongs to it, so all its products share it.
+model ActiveIngredient {
+  id         String  @id @default(uuid())
+  name       String  @unique
+  categoryId String
+  active     Boolean @default(true)
+
+  category ProductCategory @relation(fields: [categoryId], references: [id])
   products Product[]
 }
 
 /// Stock is never stored: it is the sum of the product's movements in each
 /// greenhouse (PLAN §14). The catalog is shared by all greenhouses.
 model Product {
-  id         String   @id @default(uuid())
-  name       String   @unique
-  categoryId String
+  id            String   @id @default(uuid())
+  /// Commercial name ("SunOff").
+  name          String   @unique
+  /// Its main active ingredient: the one it is grouped and asked for by.
+  ingredientId  String
+  /// Percent of the main ingredient (0–100]; null when not recorded.
+  concentration Float?
+  /// Brand or maker.
+  brand         String?
   /// L, KG or G. Fixed once created.
-  unit       DoseUnit
-  active     Boolean  @default(true)
-  createdAt  DateTime @default(now())
+  unit          DoseUnit
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
 
-  category     ProductCategory     @relation(fields: [categoryId], references: [id])
+  ingredient   ActiveIngredient    @relation(fields: [ingredientId], references: [id])
   movements    StockMovement[]
   applications ActionLogProduct[]
   minimums     ProductGreenhouse[]
