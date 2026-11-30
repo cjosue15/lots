@@ -192,14 +192,15 @@
           @for (product of group.products; track product.id) {
             <tr
               hlmTr
-              class="relative cursor-pointer hover:bg-muted/50 has-[a:focus-visible]:bg-muted/50"
+              class="cursor-pointer hover:bg-muted/50 has-[a:focus-visible]:bg-muted/50"
               [class.text-muted-foreground]="!product.active"
+              (click)="openRow(product, $event)"
             >
               <td hlmTd class="font-medium">
-                <!-- The link covers the whole row (after:inset-0), so any cell opens the detail. -->
+                <!-- The row's click handler opens the detail from any cell; the link is for keyboard and screen readers. -->
                 <a
                   [routerLink]="['/admin/products', product.id]"
-                  class="underline-offset-2 after:absolute after:inset-0 hover:underline focus-visible:outline-none"
+                  class="underline-offset-2 hover:underline focus-visible:outline-none"
                 >
                   {{ product.name }}
                 </a>

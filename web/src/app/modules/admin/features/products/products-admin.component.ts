@@ -144,6 +144,17 @@ export class ProductsAdminComponent {
   protected readonly stockIn = (product: AdminProduct, greenhouseId: string) =>
     product.greenhouses.find((s) => s.greenhouse.id === greenhouseId);
 
+  /**
+   * A tap anywhere on the row opens the detail. Done with a click handler and
+   * not a stretched link: older iOS Safari ignores `position: relative` on
+   * `<tr>`, so the link's overlay covered the whole table and every tap opened
+   * the last product. Taps on the link itself are left to the router.
+   */
+  protected openRow(product: AdminProduct, event: MouseEvent): void {
+    if ((event.target as Element).closest('a')) return;
+    void this.router.navigate(['/admin/products', product.id]);
+  }
+
   protected created(detail: ProductDetail, close: () => void): void {
     close();
     void this.router.navigate(['/admin/products', detail.id]);
