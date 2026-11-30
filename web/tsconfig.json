@@ -33,7 +33,8 @@
       "@spartan-ng/helm/combobox": ["./libs/ui/combobox/src/index.ts"],
       "@spartan-ng/helm/dialog": ["./libs/ui/dialog/src/index.ts"],
       "@spartan-ng/helm/table": ["./libs/ui/table/src/index.ts"],
-      "@spartan-ng/helm/badge": ["./libs/ui/badge/src/index.ts"]
+      "@spartan-ng/helm/badge": ["./libs/ui/badge/src/index.ts"],
+      "@spartan-ng/helm/drawer": ["./libs/ui/drawer/src/index.ts"]
     }
   },
   "angularCompilerOptions": {
