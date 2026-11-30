@@ -18,24 +18,25 @@
         Los ingenieros ven el stock pero no los precios.
       }
     </p>
-    <hlm-dialog>
-      <button hlmBtn hlmDialogTrigger type="button">
-        <ng-icon name="lucidePlus" size="16" aria-hidden="true" />
-        Nuevo producto
-      </button>
-      <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-xl" closeLabel="Cerrar">
-        <hlm-dialog-header>
-          <h2 hlmDialogTitle>Nuevo producto</h2>
-          <p hlmDialogDescription>Empieza sin stock: entra a cada invernadero con sus ingresos.</p>
-        </hlm-dialog-header>
+    <button hlmBtn [appFormSheetTrigger]="newProduct">
+      <ng-icon name="lucidePlus" size="16" aria-hidden="true" />
+      Nuevo producto
+    </button>
+    <app-form-sheet
+      #newProduct
+      wide
+      title="Nuevo producto"
+      description="Empieza sin stock: entra a cada invernadero con sus ingresos."
+    >
+      <ng-template appFormSheetBody let-close>
         <app-product-form
           [ingredients]="ingredients()"
           [greenhouses]="greenhouses()"
-          (saved)="created($event, ctx.close)"
-          (cancelled)="ctx.close()"
+          (saved)="created($event, close)"
+          (cancelled)="close()"
         />
-      </hlm-dialog-content>
-    </hlm-dialog>
+      </ng-template>
+    </app-form-sheet>
   </div>
 
   @if (alerts().out || alerts().low) {
@@ -281,25 +282,23 @@
   <section class="mt-10 max-w-2xl" aria-labelledby="ingredients-title">
     <div class="flex items-center justify-between gap-3">
       <h2 id="ingredients-title" class="text-lg font-semibold">Ingredientes activos</h2>
-      <hlm-dialog>
-        <button hlmBtn hlmDialogTrigger type="button" variant="outline" size="sm">
-          <ng-icon name="lucidePlus" size="16" aria-hidden="true" />
-          Nuevo ingrediente
-        </button>
-        <hlm-dialog-content *hlmDialogPortal="let ctx" closeLabel="Cerrar">
-          <hlm-dialog-header>
-            <h2 hlmDialogTitle>Nuevo ingrediente activo</h2>
-            <p hlmDialogDescription>
-              El que se pide en campo, por ejemplo «Magnesio». Sus productos se agrupan con él.
-            </p>
-          </hlm-dialog-header>
+      <button hlmBtn variant="outline" size="sm" [appFormSheetTrigger]="newIngredient">
+        <ng-icon name="lucidePlus" size="16" aria-hidden="true" />
+        Nuevo ingrediente
+      </button>
+      <app-form-sheet
+        #newIngredient
+        title="Nuevo ingrediente activo"
+        description="El que se pide en campo, por ejemplo «Magnesio». Sus productos se agrupan con él."
+      >
+        <ng-template appFormSheetBody let-close>
           <app-ingredient-form
             [categories]="categories()"
-            (saved)="ingredientsSaved($event, ctx.close)"
-            (cancelled)="ctx.close()"
+            (saved)="ingredientsSaved($event, close)"
+            (cancelled)="close()"
           />
-        </hlm-dialog-content>
-      </hlm-dialog>
+        </ng-template>
+      </app-form-sheet>
     </div>
     <ul class="mt-3 divide-y rounded-lg border bg-card">
       @for (i of ingredients(); track i.id) {
@@ -314,29 +313,25 @@
           <span class="text-muted-foreground tabular-nums">
             {{ i.productCount }} {{ i.productCount === 1 ? 'producto' : 'productos' }}
           </span>
-          <hlm-dialog>
-            <button
-              hlmBtn
-              hlmDialogTrigger
-              type="button"
-              variant="ghost"
-              size="sm"
-              [attr.aria-label]="'Editar el ingrediente ' + i.name"
-            >
-              Editar
-            </button>
-            <hlm-dialog-content *hlmDialogPortal="let ctx" closeLabel="Cerrar">
-              <hlm-dialog-header>
-                <h2 hlmDialogTitle>Editar {{ i.name }}</h2>
-              </hlm-dialog-header>
+          <button
+            hlmBtn
+            variant="ghost"
+            size="sm"
+            [appFormSheetTrigger]="editIngredient"
+            [attr.aria-label]="'Editar el ingrediente ' + i.name"
+          >
+            Editar
+          </button>
+          <app-form-sheet #editIngredient [title]="'Editar ' + i.name">
+            <ng-template appFormSheetBody let-close>
               <app-ingredient-form
                 [categories]="categories()"
                 [ingredient]="i"
-                (saved)="ingredientsSaved($event, ctx.close)"
-                (cancelled)="ctx.close()"
+                (saved)="ingredientsSaved($event, close)"
+                (cancelled)="close()"
               />
-            </hlm-dialog-content>
-          </hlm-dialog>
+            </ng-template>
+          </app-form-sheet>
           <button
             hlmBtn
             type="button"

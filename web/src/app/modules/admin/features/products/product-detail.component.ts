@@ -7,7 +7,7 @@ import { toast } from '@spartan-ng/brain/sonner';
 import { HlmAlertDialogImports } from '@spartan-ng/helm/alert-dialog';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { HlmDialogImports } from '@spartan-ng/helm/dialog';
+import { FormSheetImports } from '../../../../shared/ui/form-sheet.component';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { firstValueFrom } from 'rxjs';
@@ -38,7 +38,7 @@ import { StockAdjustFormComponent, StockEntryFormComponent } from './stock-forms
     HlmAlertDialogImports,
     HlmBadgeImports,
     HlmButtonImports,
-    HlmDialogImports,
+    FormSheetImports,
     HlmSkeletonImports,
     HlmTableImports,
     ProductFormComponent,

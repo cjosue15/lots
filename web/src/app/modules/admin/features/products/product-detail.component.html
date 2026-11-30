@@ -34,55 +34,52 @@
 
     <div class="flex flex-wrap gap-2">
       @if (p.active) {
-        <hlm-dialog>
-          <button hlmBtn hlmDialogTrigger type="button">
-            <ng-icon name="lucidePlus" size="16" aria-hidden="true" />
-            Ingresar stock
-          </button>
-          <hlm-dialog-content *hlmDialogPortal="let ctx" closeLabel="Cerrar">
-            <hlm-dialog-header>
-              <h2 hlmDialogTitle>Ingresar stock de {{ p.name }}</h2>
-              <p hlmDialogDescription>Copia la cantidad y el precio de la factura.</p>
-            </hlm-dialog-header>
+        <button hlmBtn [appFormSheetTrigger]="entrySheet">
+          <ng-icon name="lucidePlus" size="16" aria-hidden="true" />
+          Ingresar stock
+        </button>
+        <app-form-sheet
+          #entrySheet
+          [title]="'Ingresar stock de ' + p.name"
+          description="Copia la cantidad y el precio de la factura."
+        >
+          <ng-template appFormSheetBody let-close>
             <app-stock-entry-form
               [product]="p"
               [initial]="greenhouse() || null"
-              (saved)="updated($event, ctx.close)"
-              (cancelled)="ctx.close()"
+              (saved)="updated($event, close)"
+              (cancelled)="close()"
             />
-          </hlm-dialog-content>
-        </hlm-dialog>
+          </ng-template>
+        </app-form-sheet>
       }
-      <hlm-dialog>
-        <button hlmBtn hlmDialogTrigger type="button" variant="outline">Ajustar stock</button>
-        <hlm-dialog-content *hlmDialogPortal="let ctx" closeLabel="Cerrar">
-          <hlm-dialog-header>
-            <h2 hlmDialogTitle>Ajustar stock de {{ p.name }}</h2>
-            <p hlmDialogDescription>Después de contar lo que hay en un invernadero.</p>
-          </hlm-dialog-header>
+      <button hlmBtn variant="outline" [appFormSheetTrigger]="adjustSheet">Ajustar stock</button>
+      <app-form-sheet
+        #adjustSheet
+        [title]="'Ajustar stock de ' + p.name"
+        description="Después de contar lo que hay en un invernadero."
+      >
+        <ng-template appFormSheetBody let-close>
           <app-stock-adjust-form
             [product]="p"
             [initial]="greenhouse() || null"
-            (saved)="updated($event, ctx.close)"
-            (cancelled)="ctx.close()"
+            (saved)="updated($event, close)"
+            (cancelled)="close()"
           />
-        </hlm-dialog-content>
-      </hlm-dialog>
-      <hlm-dialog>
-        <button hlmBtn hlmDialogTrigger type="button" variant="outline">Editar</button>
-        <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-xl" closeLabel="Cerrar">
-          <hlm-dialog-header>
-            <h2 hlmDialogTitle>Editar {{ p.name }}</h2>
-          </hlm-dialog-header>
+        </ng-template>
+      </app-form-sheet>
+      <button hlmBtn variant="outline" [appFormSheetTrigger]="editSheet">Editar</button>
+      <app-form-sheet #editSheet wide [title]="'Editar ' + p.name">
+        <ng-template appFormSheetBody let-close>
           <app-product-form
             [ingredients]="ingredients()"
             [greenhouses]="greenhouses()"
             [product]="p"
-            (saved)="updated($event, ctx.close)"
-            (cancelled)="ctx.close()"
+            (saved)="updated($event, close)"
+            (cancelled)="close()"
           />
-        </hlm-dialog-content>
-      </hlm-dialog>
+        </ng-template>
+      </app-form-sheet>
       @if (p.active) {
         <hlm-alert-dialog>
           <button hlmBtn hlmAlertDialogTrigger type="button" variant="ghost" [disabled]="busy()">

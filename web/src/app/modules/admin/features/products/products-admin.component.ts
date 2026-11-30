@@ -11,7 +11,7 @@ import {
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { HlmDialogImports } from '@spartan-ng/helm/dialog';
+import { FormSheetImports } from '../../../../shared/ui/form-sheet.component';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
@@ -48,7 +48,7 @@ import { showSaveError } from './show-save-error';
     NgIcon,
     HlmBadgeImports,
     HlmButtonImports,
-    HlmDialogImports,
+    FormSheetImports,
     HlmInputImports,
     HlmInputGroupImports,
     HlmLabelImports,
