@@ -8,7 +8,11 @@
   </a>
 
   @if (data.isLoading() && !data.hasValue()) {
-    <hlm-skeleton class="mt-3 block h-[28rem] w-full rounded-xl" aria-busy="true" aria-label="Cargando formulario" />
+    <hlm-skeleton
+      class="mt-3 block h-[28rem] w-full rounded-xl"
+      aria-busy="true"
+      aria-label="Cargando formulario"
+    />
   } @else if (data.error()) {
     <section hlmCard class="mt-3">
       <div hlmCardHeader>
@@ -23,9 +27,14 @@
     <section hlmCard class="mt-3 shadow-sm">
       <div hlmCardHeader>
         <p hlmCardDescription>
-          {{ data.lot.greenhouse.name }}, lote {{ data.lot.number }}@if (data.cycle; as cycle) {, ciclo {{ cycle.number }}}
+          {{ data.lot.greenhouse.name }}, lote {{ data.lot.number }}
+          @if (data.cycle; as cycle) {
+            , ciclo {{ cycle.number }}
+          }
         </p>
-        <h1 hlmCardTitle class="text-xl">{{ isEdit() ? 'Editar registro' : 'Registrar acción' }}</h1>
+        <h1 hlmCardTitle class="text-xl">
+          {{ isEdit() ? 'Editar registro' : 'Registrar acción' }}
+        </h1>
       </div>
 
       @if (data.cycle; as cycle) {
@@ -60,7 +69,9 @@
                   </hlm-select-content>
                 </hlm-select>
                 @if (isEdit()) {
-                  <p hlmFieldDescription>La acción no se cambia. Si te equivocaste de acción, registra una nueva.</p>
+                  <p hlmFieldDescription>
+                    La acción no se cambia. Si te equivocaste de acción, registra una nueva.
+                  </p>
                 }
                 <hlm-field-error validator="required">Elige la acción que se hizo.</hlm-field-error>
               </hlm-field>
@@ -80,7 +91,9 @@
                     <hlm-select-content *hlmSelectPortal>
                       <hlm-select-item value="">Sin fase</hlm-select-item>
                       @for (phase of data.template.phases; track phase.id) {
-                        <hlm-select-item [value]="phase.id">{{ phase.order }}. {{ phase.name }}</hlm-select-item>
+                        <hlm-select-item [value]="phase.id"
+                          >{{ phase.order }}. {{ phase.name }}</hlm-select-item
+                        >
                       }
                     </hlm-select-content>
                   </hlm-select>
@@ -90,19 +103,32 @@
 
               <hlm-field>
                 <label hlmFieldLabel for="log-date">Fecha</label>
-                <app-date-field inputId="log-date" formControlName="date" [min]="cycle.startDate" [max]="maxDate()" />
+                <app-date-field
+                  inputId="log-date"
+                  formControlName="date"
+                  [min]="cycle.startDate"
+                  [max]="maxDate()"
+                />
                 <hlm-field-error validator="required">Elige la fecha.</hlm-field-error>
               </hlm-field>
 
               @if (detailType() !== 'NONE') {
                 <!-- Extra fields of the selected action (all optional) -->
-                <div role="group" aria-labelledby="log-details-title" class="rounded-lg bg-muted/60 p-4">
+                <div
+                  role="group"
+                  aria-labelledby="log-details-title"
+                  class="rounded-lg bg-muted/60 p-4"
+                >
                   <p id="log-details-title" class="mb-3 text-sm font-medium">Detalles (opcional)</p>
                   <hlm-field-group class="gap-4">
                     @switch (detailType()) {
                       @case ('APPLICATION') {
                         <div class="flex flex-col gap-3">
-                          @for (group of form.controls.products.controls; track group; let i = $index) {
+                          @for (
+                            group of form.controls.products.controls;
+                            track group;
+                            let i = $index
+                          ) {
                             <app-product-fields
                               [group]="group"
                               [index]="i"
@@ -113,7 +139,13 @@
                               (remove)="removeProduct(i)"
                             />
                           }
-                          <button hlmBtn type="button" variant="outline" class="self-start bg-card" (click)="addProduct()">
+                          <button
+                            hlmBtn
+                            type="button"
+                            variant="outline"
+                            class="self-start bg-card"
+                            (click)="addProduct()"
+                          >
                             <ng-icon name="lucidePlus" size="16" aria-hidden="true" />
                             Agregar producto
                           </button>
@@ -137,7 +169,13 @@
                       @case ('PEST_CHECK') {
                         <hlm-field>
                           <label hlmFieldLabel for="log-result">Resultado de la revisión</label>
-                          <input hlmInput id="log-result" formControlName="result" placeholder="Por ejemplo, sin plagas" class="bg-card" />
+                          <input
+                            hlmInput
+                            id="log-result"
+                            formControlName="result"
+                            placeholder="Por ejemplo, sin plagas"
+                            class="bg-card"
+                          />
                         </hlm-field>
                         <hlm-field>
                           <label hlmFieldLabel for="log-chemical">¿Se aplicó químico?</label>
@@ -155,13 +193,18 @@
                       @case ('FERTILIZER_EVAL') {
                         <hlm-field>
                           <label hlmFieldLabel for="log-fertilizer">Resultado</label>
-                          <hlm-select formControlName="fertilizerResult" [itemToString]="fertilizerLabel">
+                          <hlm-select
+                            formControlName="fertilizerResult"
+                            [itemToString]="fertilizerLabel"
+                          >
                             <hlm-select-trigger buttonId="log-fertilizer" class="w-full bg-card">
                               <hlm-select-value placeholder="Sin indicar" />
                             </hlm-select-trigger>
                             <hlm-select-content *hlmSelectPortal>
                               @for (option of fertilizerResults; track option[0]) {
-                                <hlm-select-item [value]="option[0]">{{ option[1] }}</hlm-select-item>
+                                <hlm-select-item [value]="option[0]">{{
+                                  option[1]
+                                }}</hlm-select-item>
                               }
                             </hlm-select-content>
                           </hlm-select>
@@ -179,9 +222,23 @@
             </hlm-field-group>
           </div>
 
-          <div hlmCardFooter class="mt-6 flex flex-col-reverse gap-2 border-t pt-6 sm:flex-row sm:justify-end">
-            <a hlmBtn variant="ghost" [routerLink]="backLink()" class="h-11 w-full text-base sm:w-auto">Cancelar</a>
-            <button hlmBtn type="submit" class="h-11 w-full text-base sm:w-auto sm:px-6" [disabled]="saving()">
+          <div
+            hlmCardFooter
+            class="mt-6 flex flex-col-reverse gap-2 border-t pt-6 sm:flex-row sm:justify-end"
+          >
+            <a
+              hlmBtn
+              variant="ghost"
+              [routerLink]="backLink()"
+              class="h-11 w-full text-base sm:w-auto"
+              >Cancelar</a
+            >
+            <button
+              hlmBtn
+              type="submit"
+              class="h-11 w-full text-base sm:w-auto sm:px-6"
+              [disabled]="saving()"
+            >
               @if (saving()) {
                 <hlm-spinner aria-label="Guardando" />
               }
@@ -191,7 +248,10 @@
         </form>
       } @else {
         <div hlmCardContent>
-          <p class="text-muted-foreground">Este lote aún no tiene ciclo. Inicia uno desde la vista del lote para registrar acciones.</p>
+          <p class="text-muted-foreground">
+            Este lote aún no tiene ciclo. Inicia uno desde la vista del lote para registrar
+            acciones.
+          </p>
         </div>
         <div hlmCardFooter>
           <a hlmBtn [routerLink]="['/lots', data.lot.id]">Ir al lote</a>

@@ -83,6 +83,17 @@ export class AdminService {
     return this.http.post<ProductDetail>(`${this.api}/products/${id}/adjustments`, body);
   }
 
+  createIngredient(body: { name: string; categoryId: string }): Observable<AdminProducts> {
+    return this.http.post<AdminProducts>(`${this.api}/active-ingredients`, body);
+  }
+
+  updateIngredient(
+    id: string,
+    body: { name?: string; categoryId?: string; active?: boolean },
+  ): Observable<AdminProducts> {
+    return this.http.patch<AdminProducts>(`${this.api}/active-ingredients/${id}`, body);
+  }
+
   createCategory(name: string): Observable<AdminProducts> {
     return this.http.post<AdminProducts>(`${this.api}/product-categories`, { name });
   }

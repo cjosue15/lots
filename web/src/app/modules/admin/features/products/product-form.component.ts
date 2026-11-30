@@ -10,7 +10,7 @@ import { firstValueFrom } from 'rxjs';
 import type { DoseUnit } from '../../../lots/models/lot.model';
 import { DOSE_SYMBOLS } from '../../../lots/models/details';
 import {
-  type AdminCategory,
+  type AdminIngredient,
   type GreenhouseRef,
   type ProductDetail,
   STOCK_UNITS,
@@ -20,7 +20,7 @@ import { showSaveError } from './show-save-error';
 
 /**
  * Creates a product (with no stock: it comes in with its entries), or edits
- * name, category and minimums of an existing one (the unit is fixed).
+ * an existing one (the unit is fixed). Its category is its main ingredient's.
  */
 @Component({
   selector: 'app-product-form',
@@ -36,30 +36,61 @@ import { showSaveError } from './show-save-error';
     <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
       <hlm-field-group class="gap-4">
         <hlm-field>
-          <label hlmFieldLabel for="product-name">Nombre</label>
-          <input
-            hlmInput
-            id="product-name"
-            formControlName="name"
-            placeholder="Por ejemplo, Bayfolan"
-          />
-          <hlm-field-error validator="required">Escribe el nombre.</hlm-field-error>
+          <label hlmFieldLabel for="product-ingredient">Ingrediente activo principal</label>
+          <hlm-select formControlName="ingredientId" [itemToString]="ingredientName">
+            <hlm-select-trigger buttonId="product-ingredient" class="w-full">
+              <hlm-select-value placeholder="Elige uno" />
+            </hlm-select-trigger>
+            <hlm-select-content *hlmSelectPortal>
+              @for (group of ingredientGroups(); track group.category) {
+                <hlm-select-group>
+                  <hlm-select-label>{{ group.category }}</hlm-select-label>
+                  @for (ingredient of group.ingredients; track ingredient.id) {
+                    <hlm-select-item [value]="ingredient.id">{{ ingredient.name }}</hlm-select-item>
+                  }
+                </hlm-select-group>
+              }
+            </hlm-select-content>
+          </hlm-select>
+          <p hlmFieldDescription>
+            Con este se agrupa y se pide en campo. Si no está, créalo en «Ingredientes activos».
+          </p>
+          <hlm-field-error validator="required">Elige el ingrediente activo.</hlm-field-error>
         </hlm-field>
 
         <div class="grid gap-4 sm:grid-cols-2">
           <hlm-field>
-            <label hlmFieldLabel for="product-category">Categoría</label>
-            <hlm-select formControlName="categoryId" [itemToString]="categoryName">
-              <hlm-select-trigger buttonId="product-category" class="w-full">
-                <hlm-select-value placeholder="Elige una" />
-              </hlm-select-trigger>
-              <hlm-select-content *hlmSelectPortal>
-                @for (category of activeCategories(); track category.id) {
-                  <hlm-select-item [value]="category.id">{{ category.name }}</hlm-select-item>
-                }
-              </hlm-select-content>
-            </hlm-select>
-            <hlm-field-error validator="required">Elige la categoría.</hlm-field-error>
+            <label hlmFieldLabel for="product-name">Nombre comercial</label>
+            <input
+              hlmInput
+              id="product-name"
+              formControlName="name"
+              placeholder="Por ejemplo, SunOff"
+            />
+            <hlm-field-error validator="required">Escribe el nombre.</hlm-field-error>
+          </hlm-field>
+          <hlm-field>
+            <label hlmFieldLabel for="product-brand">Marca (opcional)</label>
+            <input hlmInput id="product-brand" formControlName="brand" maxlength="80" />
+          </hlm-field>
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <hlm-field>
+            <label hlmFieldLabel for="product-concentration">Concentración (%, opcional)</label>
+            <input
+              hlmInput
+              id="product-concentration"
+              type="number"
+              inputmode="decimal"
+              min="0"
+              max="100"
+              step="any"
+              formControlName="concentration"
+              placeholder="Por ejemplo, 50"
+            />
+            <hlm-field-error validator="min">Debe ser mayor que 0.</hlm-field-error>
+            <hlm-field-error validator="max">Va hasta 100.</hlm-field-error>
           </hlm-field>
 
           <hlm-field>
@@ -124,7 +155,7 @@ export class ProductFormComponent implements OnInit {
   private readonly admin = inject(AdminService);
   private readonly fb = inject(FormBuilder).nonNullable;
 
-  readonly categories = input.required<AdminCategory[]>();
+  readonly ingredients = input.required<AdminIngredient[]>();
   /** One minimum per greenhouse, in this order. */
   readonly greenhouses = input.required<GreenhouseRef[]>();
   /** Set when editing. */
@@ -137,7 +168,12 @@ export class ProductFormComponent implements OnInit {
 
   protected readonly form = this.fb.group({
     name: ['', [Validators.required, Validators.maxLength(120)]],
-    categoryId: ['', Validators.required],
+    ingredientId: ['', Validators.required],
+    concentration: this.fb.control<number | null>(null, [
+      Validators.min(0.0001),
+      Validators.max(100),
+    ]),
+    brand: ['', Validators.maxLength(80)],
     unit: this.fb.control<DoseUnit>('L'),
     minimums: this.fb.array<FormControl<number | null>>([]),
   });
@@ -145,13 +181,20 @@ export class ProductFormComponent implements OnInit {
   private readonly unit = signal<DoseUnit>('L');
   protected readonly symbol = computed(() => DOSE_SYMBOLS[this.product()?.unit ?? this.unit()]);
 
-  protected readonly activeCategories = computed(() =>
-    this.categories().filter(
-      (category) => category.active || category.id === this.product()?.category.id,
-    ),
-  );
-  protected readonly categoryName = (id: string) =>
-    this.categories().find((category) => category.id === id)?.name ?? '';
+  /** Active ones (plus the current, even if deactivated since), by category. */
+  protected readonly ingredientGroups = computed(() => {
+    const groups = new Map<string, AdminIngredient[]>();
+    for (const ingredient of this.ingredients()) {
+      if (!ingredient.active && ingredient.id !== this.product()?.ingredient.id) continue;
+      const category = ingredient.category.name;
+      groups.set(category, [...(groups.get(category) ?? []), ingredient]);
+    }
+    return [...groups].map(([category, ingredients]) => ({ category, ingredients }));
+  });
+  protected readonly ingredientName = (id: string) => {
+    const ingredient = this.ingredients().find((i) => i.id === id);
+    return ingredient ? `${ingredient.name} (${ingredient.category.name})` : '';
+  };
   protected readonly unitLabel = (unit: string) => STOCK_UNITS[unit as DoseUnit] ?? '';
 
   constructor() {
@@ -167,7 +210,12 @@ export class ProductFormComponent implements OnInit {
       );
     }
     if (!product) return;
-    this.form.patchValue({ name: product.name, categoryId: product.category.id });
+    this.form.patchValue({
+      name: product.name,
+      ingredientId: product.ingredient.id,
+      concentration: product.concentration,
+      brand: product.brand ?? '',
+    });
     this.form.controls.unit.disable();
   }
 
@@ -178,6 +226,12 @@ export class ProductFormComponent implements OnInit {
     }
     const v = this.form.getRawValue();
     const current = this.product();
+    const fields = {
+      name: v.name.trim(),
+      ingredientId: v.ingredientId,
+      concentration: v.concentration,
+      brand: v.brand.trim() || null,
+    };
     const minimums = this.greenhouses().map((greenhouse, i) => ({
       greenhouseId: greenhouse.id,
       minStock: v.minimums[i] ?? 0,
@@ -186,17 +240,8 @@ export class ProductFormComponent implements OnInit {
     try {
       const detail = await firstValueFrom(
         current
-          ? this.admin.updateProduct(current.id, {
-              name: v.name.trim(),
-              categoryId: v.categoryId,
-              minimums,
-            })
-          : this.admin.createProduct({
-              name: v.name.trim(),
-              categoryId: v.categoryId,
-              unit: v.unit,
-              minimums,
-            }),
+          ? this.admin.updateProduct(current.id, { ...fields, minimums })
+          : this.admin.createProduct({ ...fields, unit: v.unit, minimums }),
       );
       toast.success(current ? 'Cambios guardados' : `${detail.name} creado`);
       this.saved.emit(detail);

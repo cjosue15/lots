@@ -25,12 +25,24 @@ export interface GreenhouseStock {
   initialDate: string | null;
 }
 
+export interface NamedRef {
+  id: string;
+  name: string;
+}
+
 export interface AdminProduct {
   id: string;
+  /** Commercial name. */
   name: string;
   /** L, KG or G. */
   unit: DoseUnit;
-  category: { id: string; name: string };
+  /** Main active ingredient: products are grouped by it. */
+  ingredient: NamedRef;
+  /** Percent of the main ingredient. */
+  concentration: number | null;
+  brand: string | null;
+  /** The ingredient's. */
+  category: NamedRef;
   active: boolean;
   /** Per product unit, weighted by quantity, across all greenhouses. */
   averageCost: number | null;
@@ -42,12 +54,23 @@ export interface AdminCategory {
   id: string;
   name: string;
   active: boolean;
+  ingredientCount: number;
+}
+
+export interface AdminIngredient {
+  id: string;
+  name: string;
+  active: boolean;
+  category: NamedRef;
   productCount: number;
 }
 
 export interface AdminProducts {
   greenhouses: GreenhouseRef[];
+  /** By category, ingredient and name. */
   products: AdminProduct[];
+  /** By category and name. */
+  ingredients: AdminIngredient[];
   categories: AdminCategory[];
 }
 
@@ -80,14 +103,18 @@ export interface MinStockInput {
 /** A new product has no stock: it comes in with its entries. */
 export interface CreateProductInput {
   name: string;
-  categoryId: string;
+  ingredientId: string;
+  concentration: number | null;
+  brand: string | null;
   unit: DoseUnit;
   minimums: MinStockInput[];
 }
 
 export interface UpdateProductInput {
   name?: string;
-  categoryId?: string;
+  ingredientId?: string;
+  concentration?: number | null;
+  brand?: string | null;
   minimums?: MinStockInput[];
   active?: boolean;
 }
@@ -133,16 +160,27 @@ export function formatMoney(amount: number): string {
 export interface ProductCost {
   productId: string;
   name: string;
+  /** Its main active ingredient. */
+  ingredient: string;
+  concentration: number | null;
   unit: DoseUnit;
   /** Total used, in the product's unit. */
   quantity: number;
   cost: number;
 }
 
-/** What a cycle's applications cost; most expensive product first. */
+/** What the products of one main ingredient cost together (no quantity: concentrations differ). */
+export interface IngredientCost {
+  ingredientId: string;
+  name: string;
+  cost: number;
+}
+
+/** What a cycle's applications cost; most expensive first. */
 export interface CycleCost {
   total: number;
   products: ProductCost[];
+  ingredients: IngredientCost[];
 }
 
 export interface CycleCostRow {
@@ -163,4 +201,5 @@ export interface CostReport {
   total: number;
   cycles: CycleCostRow[];
   products: ProductCost[];
+  ingredients: IngredientCost[];
 }

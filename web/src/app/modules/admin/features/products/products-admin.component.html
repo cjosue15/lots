@@ -29,7 +29,7 @@
           <p hlmDialogDescription>Empieza sin stock: entra a cada invernadero con sus ingresos.</p>
         </hlm-dialog-header>
         <app-product-form
-          [categories]="categories()"
+          [ingredients]="ingredients()"
           [greenhouses]="greenhouses()"
           (saved)="created($event, ctx.close)"
           (cancelled)="ctx.close()"
@@ -149,8 +149,8 @@
       <input
         hlmInputGroupInput
         type="search"
-        aria-label="Buscar producto"
-        placeholder="Buscar producto"
+        aria-label="Buscar por producto, ingrediente o marca"
+        placeholder="Producto, ingrediente o marca"
         [value]="search()"
         (input)="search.set($any($event.target).value)"
       />
@@ -160,12 +160,12 @@
   <div hlmTableContainer class="mt-3 rounded-lg border bg-card">
     <table hlmTable>
       <caption class="sr-only">
-        Productos con su stock por invernadero
+        Productos por ingrediente activo, con su stock por invernadero
       </caption>
       <thead hlmTHead>
         <tr hlmTr>
           <th hlmTh scope="col">Producto</th>
-          <th hlmTh scope="col">Categoría</th>
+          <th hlmTh scope="col" class="text-end">Concentración</th>
           @for (g of shownGreenhouses(); track g.id) {
             <th hlmTh scope="col" class="text-end">
               <span class="sr-only">Stock en</span> {{ g.name }}
@@ -177,74 +177,95 @@
           <th hlmTh scope="col" class="w-10"><span class="sr-only">Abrir</span></th>
         </tr>
       </thead>
-      <tbody hlmTBody>
-        @for (product of products(); track product.id) {
-          <tr
-            hlmTr
-            class="relative cursor-pointer hover:bg-muted/50 has-[a:focus-visible]:bg-muted/50"
-            [class.text-muted-foreground]="!product.active"
-          >
-            <td hlmTd class="font-medium">
-              <!-- The link covers the whole row (after:inset-0), so any cell opens the detail. -->
-              <a
-                [routerLink]="['/admin/products', product.id]"
-                class="underline-offset-2 after:absolute after:inset-0 hover:underline focus-visible:outline-none"
-              >
-                {{ product.name }}
-              </a>
-              @if (!product.active) {
-                <span hlmBadge variant="outline" class="ms-2">Inactivo</span>
-              }
-            </td>
-            <td hlmTd>{{ product.category.name }}</td>
-            @for (g of shownGreenhouses(); track g.id) {
-              @let s = stockIn(product, g.id);
-              <td hlmTd class="text-end whitespace-nowrap tabular-nums">
-                @if (s && usesProduct(s)) {
-                  <span [class.text-destructive]="product.active && s.stock < 0">
-                    {{ amount(product, s.stock) }}
+      @for (group of groups(); track group.id) {
+        <tbody hlmTBody>
+          <tr hlmTr class="bg-muted/40 hover:bg-muted/40">
+            <th hlmTh scope="rowgroup" [attr.colspan]="columns()" class="h-9 text-foreground">
+              {{ group.name }}
+              <span class="font-normal text-muted-foreground">
+                · {{ group.category }} · {{ group.products.length }}
+                {{ group.products.length === 1 ? 'producto' : 'productos' }}
+              </span>
+            </th>
+          </tr>
+          @for (product of group.products; track product.id) {
+            <tr
+              hlmTr
+              class="relative cursor-pointer hover:bg-muted/50 has-[a:focus-visible]:bg-muted/50"
+              [class.text-muted-foreground]="!product.active"
+            >
+              <td hlmTd class="font-medium">
+                <!-- The link covers the whole row (after:inset-0), so any cell opens the detail. -->
+                <a
+                  [routerLink]="['/admin/products', product.id]"
+                  class="underline-offset-2 after:absolute after:inset-0 hover:underline focus-visible:outline-none"
+                >
+                  {{ product.name }}
+                </a>
+                @if (!product.active) {
+                  <span hlmBadge variant="outline" class="ms-2">Inactivo</span>
+                }
+                @if (product.brand) {
+                  <span class="block text-xs font-normal text-muted-foreground">
+                    {{ product.brand }}
                   </span>
-                  @if (product.active && stockAlert(s); as alert) {
-                    <span
-                      hlmBadge
-                      class="ms-2"
-                      [variant]="alert === 'OUT' ? 'destructive' : 'secondary'"
-                    >
-                      {{ alertLabels[alert] }}
-                    </span>
-                  }
+                }
+              </td>
+              <td hlmTd class="text-end tabular-nums">
+                @if (product.concentration !== null) {
+                  {{ concentration(product.concentration) }}
                 } @else {
                   <span class="text-muted-foreground" aria-hidden="true">—</span>
-                  <span class="sr-only">No se usa</span>
+                  <span class="sr-only">Sin indicar</span>
                 }
               </td>
-            }
-            @if (isAdmin()) {
-              <td hlmTd class="text-end tabular-nums">
-                @if (product.averageCost !== null) {
-                  {{ money(product.averageCost)
-                  }}<span class="text-muted-foreground"> / {{ symbol(product) }}</span>
-                } @else {
-                  —
-                }
+              @for (g of shownGreenhouses(); track g.id) {
+                @let s = stockIn(product, g.id);
+                <td hlmTd class="text-end whitespace-nowrap tabular-nums">
+                  @if (s && usesProduct(s)) {
+                    <span [class.text-destructive]="product.active && s.stock < 0">
+                      {{ amount(product, s.stock) }}
+                    </span>
+                    @if (product.active && stockAlert(s); as alert) {
+                      <span
+                        hlmBadge
+                        class="ms-2"
+                        [variant]="alert === 'OUT' ? 'destructive' : 'secondary'"
+                      >
+                        {{ alertLabels[alert] }}
+                      </span>
+                    }
+                  } @else {
+                    <span class="text-muted-foreground" aria-hidden="true">—</span>
+                    <span class="sr-only">No se usa</span>
+                  }
+                </td>
+              }
+              @if (isAdmin()) {
+                <td hlmTd class="text-end tabular-nums">
+                  @if (product.averageCost !== null) {
+                    {{ money(product.averageCost)
+                    }}<span class="text-muted-foreground"> / {{ symbol(product) }}</span>
+                  } @else {
+                    —
+                  }
+                </td>
+              }
+              <td hlmTd class="text-end text-muted-foreground">
+                <ng-icon
+                  name="lucideChevronRight"
+                  size="16"
+                  class="align-middle"
+                  aria-hidden="true"
+                />
               </td>
-            }
-            <td hlmTd class="text-end text-muted-foreground">
-              <ng-icon
-                name="lucideChevronRight"
-                size="16"
-                class="align-middle"
-                aria-hidden="true"
-              />
-            </td>
-          </tr>
-        } @empty {
+            </tr>
+          }
+        </tbody>
+      } @empty {
+        <tbody hlmTBody>
           <tr hlmTr>
-            <td
-              hlmTd
-              [attr.colspan]="(isAdmin() ? 4 : 3) + shownGreenhouses().length"
-              class="py-10 text-center text-muted-foreground"
-            >
+            <td hlmTd [attr.colspan]="columns()" class="py-10 text-center text-muted-foreground">
               @if (data.value()?.products?.length) {
                 Ningún producto coincide con el filtro.
               } @else {
@@ -252,10 +273,91 @@
               }
             </td>
           </tr>
-        }
-      </tbody>
+        </tbody>
+      }
     </table>
   </div>
+
+  <section class="mt-10 max-w-2xl" aria-labelledby="ingredients-title">
+    <div class="flex items-center justify-between gap-3">
+      <h2 id="ingredients-title" class="text-lg font-semibold">Ingredientes activos</h2>
+      <hlm-dialog>
+        <button hlmBtn hlmDialogTrigger type="button" variant="outline" size="sm">
+          <ng-icon name="lucidePlus" size="16" aria-hidden="true" />
+          Nuevo ingrediente
+        </button>
+        <hlm-dialog-content *hlmDialogPortal="let ctx" closeLabel="Cerrar">
+          <hlm-dialog-header>
+            <h2 hlmDialogTitle>Nuevo ingrediente activo</h2>
+            <p hlmDialogDescription>
+              El que se pide en campo, por ejemplo «Magnesio». Sus productos se agrupan con él.
+            </p>
+          </hlm-dialog-header>
+          <app-ingredient-form
+            [categories]="categories()"
+            (saved)="ingredientsSaved($event, ctx.close)"
+            (cancelled)="ctx.close()"
+          />
+        </hlm-dialog-content>
+      </hlm-dialog>
+    </div>
+    <ul class="mt-3 divide-y rounded-lg border bg-card">
+      @for (i of ingredients(); track i.id) {
+        <li class="flex items-center gap-3 px-4 py-2.5 text-sm">
+          <span class="flex-1" [class.text-muted-foreground]="!i.active">
+            {{ i.name }}
+            <span class="text-muted-foreground">· {{ i.category.name }}</span>
+            @if (!i.active) {
+              <span hlmBadge variant="outline" class="ms-2">Inactivo</span>
+            }
+          </span>
+          <span class="text-muted-foreground tabular-nums">
+            {{ i.productCount }} {{ i.productCount === 1 ? 'producto' : 'productos' }}
+          </span>
+          <hlm-dialog>
+            <button
+              hlmBtn
+              hlmDialogTrigger
+              type="button"
+              variant="ghost"
+              size="sm"
+              [attr.aria-label]="'Editar el ingrediente ' + i.name"
+            >
+              Editar
+            </button>
+            <hlm-dialog-content *hlmDialogPortal="let ctx" closeLabel="Cerrar">
+              <hlm-dialog-header>
+                <h2 hlmDialogTitle>Editar {{ i.name }}</h2>
+              </hlm-dialog-header>
+              <app-ingredient-form
+                [categories]="categories()"
+                [ingredient]="i"
+                (saved)="ingredientsSaved($event, ctx.close)"
+                (cancelled)="ctx.close()"
+              />
+            </hlm-dialog-content>
+          </hlm-dialog>
+          <button
+            hlmBtn
+            type="button"
+            variant="ghost"
+            size="sm"
+            [disabled]="busy() === i.id"
+            [attr.aria-label]="
+              (i.active ? 'Desactivar' : 'Reactivar') + ' el ingrediente ' + i.name
+            "
+            (click)="setIngredientActive(i, !i.active)"
+          >
+            {{ i.active ? 'Desactivar' : 'Reactivar' }}
+          </button>
+        </li>
+      } @empty {
+        <li class="px-4 py-6 text-center text-sm text-muted-foreground">
+          Aún no hay ingredientes activos. Crea uno antes del primer producto.
+        </li>
+      }
+    </ul>
+  </section>
 
   <section class="mt-10 max-w-xl" aria-labelledby="categories-title">
     <h2 id="categories-title" class="text-lg font-semibold">Categorías</h2>
@@ -269,7 +371,8 @@
             }
           </span>
           <span class="text-muted-foreground tabular-nums">
-            {{ c.productCount }} {{ c.productCount === 1 ? 'producto' : 'productos' }}
+            {{ c.ingredientCount }}
+            {{ c.ingredientCount === 1 ? 'ingrediente' : 'ingredientes' }}
           </span>
           <button
             hlmBtn

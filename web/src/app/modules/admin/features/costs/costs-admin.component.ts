@@ -9,6 +9,7 @@ import { HlmTableImports } from '@spartan-ng/helm/table';
 import { formatDay, todayInPeru } from '../../../../shared/peru-date';
 import { DateFieldComponent } from '../../../../shared/ui/date-field.component';
 import { formatAmount } from '../../../lots/models/details';
+import { ingredientLabel } from '../../../lots/models/product.model';
 import { formatMoney } from '../../models/product-admin.model';
 import { AdminService } from '../../services/admin.service';
 
@@ -44,6 +45,7 @@ export class CostsAdminComponent {
   protected readonly money = formatMoney;
   protected readonly day = formatDay;
   protected readonly amount = formatAmount;
+  protected readonly ingredientOf = ingredientLabel;
 
   /** "Desde el 1 nov 2026", "Hasta…", "Del… al…" or "Desde el inicio". */
   protected rangeLabel(): string {

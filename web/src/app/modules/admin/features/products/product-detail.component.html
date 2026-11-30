@@ -28,7 +28,7 @@
         }
       </h2>
       <p class="mt-1 text-sm text-muted-foreground">
-        {{ p.category.name }}. Se mide en {{ symbol(p) }}.
+        {{ summary(p) }}. Se mide en {{ symbol(p) }}.
       </p>
     </div>
 
@@ -75,7 +75,7 @@
             <h2 hlmDialogTitle>Editar {{ p.name }}</h2>
           </hlm-dialog-header>
           <app-product-form
-            [categories]="categories()"
+            [ingredients]="ingredients()"
             [greenhouses]="greenhouses()"
             [product]="p"
             (saved)="updated($event, ctx.close)"

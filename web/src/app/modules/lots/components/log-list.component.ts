@@ -19,7 +19,9 @@ interface DayGroup {
   host: { class: 'block' },
   template: `
     @for (day of days(); track day.date) {
-      <h3 class="mt-5 px-1 text-sm font-medium text-muted-foreground">{{ relativeDay(day.date) }}</h3>
+      <h3 class="mt-5 px-1 text-sm font-medium text-muted-foreground">
+        {{ relativeDay(day.date) }}
+      </h3>
       <ul class="mt-2 divide-y overflow-hidden rounded-lg border bg-card">
         @for (log of day.logs; track log.id) {
           <li>
@@ -29,7 +31,12 @@ interface DayGroup {
             >
               <span class="min-w-0 flex-1">
                 <span class="flex items-baseline justify-between gap-3">
-                  <span class="font-medium" [class.line-through]="log.voided" [class.text-muted-foreground]="log.voided">{{ log.name }}</span>
+                  <span
+                    class="font-medium"
+                    [class.line-through]="log.voided"
+                    [class.text-muted-foreground]="log.voided"
+                    >{{ log.name }}</span
+                  >
                   <span class="shrink-0 text-xs text-muted-foreground">
                     @if (log.voided) {
                       <span class="mr-1.5 rounded border px-1.5 py-0.5 font-medium">Anulado</span>
@@ -37,22 +44,39 @@ interface DayGroup {
                     {{ log.phase ? 'Fase ' + log.phase.order : 'General' }}
                   </span>
                 </span>
-                <span class="block" [class.line-through]="log.voided" [class.text-muted-foreground]="log.voided">
+                <span
+                  class="block"
+                  [class.line-through]="log.voided"
+                  [class.text-muted-foreground]="log.voided"
+                >
                   @for (line of describeLogDetails(log); track line) {
                     <span class="block text-sm">{{ line }}</span>
                   }
                   @if (log.notes) {
-                    <span class="mt-1 line-clamp-2 block text-sm whitespace-pre-line text-muted-foreground">{{ log.notes }}</span>
+                    <span
+                      class="mt-1 line-clamp-2 block text-sm whitespace-pre-line text-muted-foreground"
+                      >{{ log.notes }}</span
+                    >
                   }
                 </span>
                 @if (log.voided) {
-                  <span class="mt-1 block text-sm text-muted-foreground">Motivo: {{ log.voided.reason }}</span>
+                  <span class="mt-1 block text-sm text-muted-foreground"
+                    >Motivo: {{ log.voided.reason }}</span
+                  >
                 }
                 <span class="mt-1.5 block text-xs text-muted-foreground">
-                  {{ log.user.displayName }}@if (log.edited) {, editado}
+                  {{ log.user.displayName }}
+                  @if (log.edited) {
+                    , editado
+                  }
                 </span>
               </span>
-              <ng-icon name="lucideChevronRight" size="16" class="shrink-0 text-muted-foreground" aria-hidden="true" />
+              <ng-icon
+                name="lucideChevronRight"
+                size="16"
+                class="shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
             </a>
           </li>
         }

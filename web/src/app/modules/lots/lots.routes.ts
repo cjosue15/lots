@@ -17,9 +17,7 @@ export const lotsRoutes: Routes = [
     path: 'lots/:id/log',
     title: 'Registrar acción | Oro Verde',
     loadComponent: () =>
-      import('./features/register-log/register-log.component').then(
-        (m) => m.RegisterLogComponent,
-      ),
+      import('./features/register-log/register-log.component').then((m) => m.RegisterLogComponent),
   },
   {
     path: 'logs/:logId',
@@ -31,16 +29,12 @@ export const lotsRoutes: Routes = [
     path: 'logs/:logId/edit',
     title: 'Editar registro | Oro Verde',
     loadComponent: () =>
-      import('./features/register-log/register-log.component').then(
-        (m) => m.RegisterLogComponent,
-      ),
+      import('./features/register-log/register-log.component').then((m) => m.RegisterLogComponent),
   },
   {
     path: 'cycles/:cycleId',
     title: 'Ciclo | Oro Verde',
     loadComponent: () =>
-      import('./features/cycle-detail/cycle-detail.component').then(
-        (m) => m.CycleDetailComponent,
-      ),
+      import('./features/cycle-detail/cycle-detail.component').then((m) => m.CycleDetailComponent),
   },
 ];

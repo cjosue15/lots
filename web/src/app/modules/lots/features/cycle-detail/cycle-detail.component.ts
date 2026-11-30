@@ -15,7 +15,15 @@ import { LotsService } from '../../services/lots.service';
 /** A cycle of the lot's history (usually closed) with all its logs. */
 @Component({
   selector: 'app-cycle-detail',
-  imports: [RouterLink, NgIcon, HlmButtonImports, HlmSkeletonImports, LogListComponent, PhaseBarComponent, CycleCostComponent],
+  imports: [
+    RouterLink,
+    NgIcon,
+    HlmButtonImports,
+    HlmSkeletonImports,
+    LogListComponent,
+    PhaseBarComponent,
+    CycleCostComponent,
+  ],
   providers: [provideIcons({ lucideChevronLeft })],
   template: `
     <div class="mx-auto w-full max-w-3xl">
@@ -28,7 +36,9 @@ import { LotsService } from '../../services/lots.service';
       } @else if (cycle.error()) {
         <div class="rounded-lg border bg-card p-4">
           <p class="font-medium">No se pudo cargar el ciclo.</p>
-          <p class="mt-1 text-sm text-muted-foreground">Revisa tu conexión y vuelve a intentarlo.</p>
+          <p class="mt-1 text-sm text-muted-foreground">
+            Revisa tu conexión y vuelve a intentarlo.
+          </p>
           <button hlmBtn variant="outline" class="mt-4" (click)="cycle.reload()">Reintentar</button>
         </div>
       } @else if (cycle.value(); as cycle) {
@@ -46,14 +56,17 @@ import { LotsService } from '../../services/lots.service';
         <h1 class="text-2xl font-semibold">
           Ciclo {{ cycle.number }}
           @if (cycle.status === 'ACTIVE') {
-            <span class="ml-1 align-middle text-sm font-normal text-muted-foreground">(activo)</span>
+            <span class="ml-1 align-middle text-sm font-normal text-muted-foreground"
+              >(activo)</span
+            >
           }
         </h1>
 
         <section class="mt-4 rounded-lg border bg-card p-4" aria-label="Resumen del ciclo">
           <p class="text-sm text-muted-foreground tabular-nums">
             @if (cycle.endDate) {
-              Del {{ formatDay(cycle.startDate) }} al {{ formatDay(cycle.endDate) }}, {{ cycle.days }} días
+              Del {{ formatDay(cycle.startDate) }} al {{ formatDay(cycle.endDate) }},
+              {{ cycle.days }} días
             } @else {
               Desde {{ formatDay(cycle.startDate) }}, día {{ cycle.days }}
             }
@@ -61,7 +74,9 @@ import { LotsService } from '../../services/lots.service';
           <p class="mt-3 text-lg font-medium">
             @if (cycle.phase; as phase) {
               {{ cycle.endDate ? 'Llegó a' : '' }} {{ phase.name }}
-              <span class="text-sm font-normal text-muted-foreground">fase {{ phase.order }} de {{ totalPhases }}</span>
+              <span class="text-sm font-normal text-muted-foreground"
+                >fase {{ phase.order }} de {{ totalPhases }}</span
+              >
             } @else {
               Sin registros de fase
             }

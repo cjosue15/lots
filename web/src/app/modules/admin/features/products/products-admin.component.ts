@@ -22,7 +22,9 @@ import { DOSE_SYMBOLS, formatAmount } from '../../../lots/models/details';
 import {
   ALERT_LABELS,
   type AdminCategory,
+  type AdminIngredient,
   type AdminProduct,
+  type AdminProducts,
   formatMoney,
   type ProductDetail,
   stockAlert,
@@ -30,10 +32,15 @@ import {
 } from '../../models/product-admin.model';
 import { AuthService } from '../../../auth/services/auth.service';
 import { AdminService } from '../../services/admin.service';
+import { formatConcentration } from '../../../lots/models/product.model';
+import { IngredientFormComponent } from './ingredient-form.component';
 import { ProductFormComponent } from './product-form.component';
 import { showSaveError } from './show-save-error';
 
-/** Catalog with stock and alerts per greenhouse, plus categories (PLAN §14). Desktop first. */
+/**
+ * Catalog grouped by main active ingredient, with stock and alerts per
+ * greenhouse, plus ingredients and categories (PLAN §14). Desktop first.
+ */
 @Component({
   selector: 'app-products-admin',
   imports: [
@@ -47,6 +54,7 @@ import { showSaveError } from './show-save-error';
     HlmLabelImports,
     HlmSkeletonImports,
     HlmTableImports,
+    IngredientFormComponent,
     ProductFormComponent,
   ],
   providers: [provideIcons({ lucideChevronRight, lucidePlus, lucideSearch, lucideTriangleAlert })],
@@ -69,6 +77,7 @@ export class ProductsAdminComponent {
   protected readonly busy = signal<string | null>(null);
 
   protected readonly categories = computed(() => this.data.value()?.categories ?? []);
+  protected readonly ingredients = computed(() => this.data.value()?.ingredients ?? []);
   protected readonly greenhouses = computed(() => this.data.value()?.greenhouses ?? []);
   protected readonly shownGreenhouses = computed(() =>
     this.greenhouses().filter((g) => !this.greenhouse() || g.id === this.greenhouse()),
@@ -93,22 +102,42 @@ export class ProductsAdminComponent {
     };
   });
 
-  protected readonly products = computed(() => {
+  /** Filtered products, one group per main ingredient (the API sends them in order). */
+  protected readonly groups = computed(() => {
     const term = normalize(this.search().trim());
-    return (this.data.value()?.products ?? [])
-      .filter(
-        (p) =>
-          (!this.category() || p.category.id === this.category()) &&
-          (!term || normalize(p.name).includes(term)) &&
-          (!this.onlyAlerts() || this.alertsOf(p).length > 0),
-      )
-      .sort((a, b) => Number(b.active) - Number(a.active));
+    const groups = new Map<
+      string,
+      { id: string; name: string; category: string; products: AdminProduct[] }
+    >();
+    for (const p of this.data.value()?.products ?? []) {
+      const text = normalize([p.name, p.ingredient.name, p.brand ?? ''].join(' '));
+      if (this.category() && p.category.id !== this.category()) continue;
+      if (term && !text.includes(term)) continue;
+      if (this.onlyAlerts() && !this.alertsOf(p).length) continue;
+      const group = groups.get(p.ingredient.id) ?? {
+        ...p.ingredient,
+        category: p.category.name,
+        products: [],
+      };
+      group.products.push(p);
+      groups.set(p.ingredient.id, group);
+    }
+    return [...groups.values()].map((group) => ({
+      ...group,
+      products: group.products.sort((a, b) => Number(b.active) - Number(a.active)),
+    }));
   });
+
+  /** Product, concentration, greenhouses, cost (admin) and the chevron. */
+  protected readonly columns = computed(
+    () => (this.isAdmin() ? 4 : 3) + this.shownGreenhouses().length,
+  );
 
   protected readonly amount = (product: AdminProduct, value: number) =>
     formatAmount(value, product.unit);
   protected readonly symbol = (product: AdminProduct) => DOSE_SYMBOLS[product.unit];
   protected readonly money = formatMoney;
+  protected readonly concentration = formatConcentration;
   protected readonly alertLabels = ALERT_LABELS;
   protected readonly stockAlert = stockAlert;
   protected readonly usesProduct = usesProduct;
@@ -118,6 +147,20 @@ export class ProductsAdminComponent {
   protected created(detail: ProductDetail, close: () => void): void {
     close();
     void this.router.navigate(['/admin/products', detail.id]);
+  }
+
+  protected ingredientsSaved(list: AdminProducts, close: () => void): void {
+    this.data.set(list);
+    close();
+  }
+
+  protected async setIngredientActive(ingredient: AdminIngredient, active: boolean): Promise<void> {
+    const saved = await this.saveCategories(ingredient.id, () =>
+      this.admin.updateIngredient(ingredient.id, { active }),
+    );
+    if (saved) {
+      toast.success(`${ingredient.name} ${active ? 'reactivado' : 'desactivado'}`);
+    }
   }
 
   protected async addCategory(event: Event, input: HTMLInputElement): Promise<void> {

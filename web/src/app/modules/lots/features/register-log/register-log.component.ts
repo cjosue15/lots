@@ -150,7 +150,8 @@ export class RegisterLogComponent {
   /** Soil moisture, 0% to 100% in steps of 5. */
   protected readonly humidityOptions = Array.from({ length: 21 }, (_, i) => `${i * 5}%`);
   protected readonly humidityLabel = (value: string) => value;
-  protected readonly yesNoLabel = (value: string) => (value === 'yes' ? 'Sí' : value === 'no' ? 'No' : '');
+  protected readonly yesNoLabel = (value: string) =>
+    value === 'yes' ? 'Sí' : value === 'no' ? 'No' : '';
   protected readonly fertilizerLabel = (value: string) =>
     FERTILIZER_RESULTS[value as keyof typeof FERTILIZER_RESULTS] ?? '';
 
@@ -189,9 +190,7 @@ export class RegisterLogComponent {
     this.saving.set(true);
     try {
       if (ctx.log) {
-        await firstValueFrom(
-          this.lotsService.updateLog(ctx.log.id, this.buildUpdate(products)),
-        );
+        await firstValueFrom(this.lotsService.updateLog(ctx.log.id, this.buildUpdate(products)));
         toast.success('Cambios guardados');
         await this.router.navigate(['/logs', ctx.log.id]);
       } else {
@@ -217,7 +216,9 @@ export class RegisterLogComponent {
       // The stock shown is the lot's greenhouse's, so products wait for the log's lot.
       return forkJoin({ log: this.lotsService.getLog(logId), template }).pipe(
         switchMap(({ log, template }) =>
-          this.lotsService.getProducts(log.lot.id).pipe(map((products) => ({ log, template, products }))),
+          this.lotsService
+            .getProducts(log.lot.id)
+            .pipe(map((products) => ({ log, template, products }))),
         ),
         map(({ log, template, products }) => ({
           lot: log.lot,
@@ -244,7 +245,8 @@ export class RegisterLogComponent {
   /** Loads an existing log into the form. The action itself can't change. */
   private fillForm(log: ActionLogDetail): void {
     const details = log.details ?? {};
-    const text = (key: string) => (typeof details[key] === 'string' ? (details[key] as string) : '');
+    const text = (key: string) =>
+      typeof details[key] === 'string' ? (details[key] as string) : '';
     const chemical = details['chemicalApplied'];
 
     this.form.reset({
@@ -276,7 +278,8 @@ export class RegisterLogComponent {
   private legacyProduct(details: Record<string, unknown>): ApplicationProduct[] {
     const { product, dose, doseUnit, method } = details;
     if (typeof product !== 'string' || !product) return [];
-    const amount = typeof dose === 'number' ? dose : Number.parseFloat(String(dose ?? '').replace(',', '.'));
+    const amount =
+      typeof dose === 'number' ? dose : Number.parseFloat(String(dose ?? '').replace(',', '.'));
     return [
       {
         productId: null,

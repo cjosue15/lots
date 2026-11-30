@@ -13,6 +13,7 @@ import { HlmTableImports } from '@spartan-ng/helm/table';
 import { firstValueFrom } from 'rxjs';
 import { formatDay } from '../../../../shared/peru-date';
 import { DOSE_SYMBOLS, formatAmount } from '../../../lots/models/details';
+import { ingredientLabel } from '../../../lots/models/product.model';
 import {
   ALERT_LABELS,
   formatMoney,
@@ -59,9 +60,9 @@ export class ProductDetailComponent {
     params: () => this.id(),
     stream: ({ params }) => this.admin.getProduct(params),
   });
-  /** Categories for the edit form; loaded once. */
+  /** Active ingredients for the edit form; loaded once. */
   protected readonly catalog = rxResource({ stream: () => this.admin.getProducts() });
-  protected readonly categories = computed(() => this.catalog.value()?.categories ?? []);
+  protected readonly ingredients = computed(() => this.catalog.value()?.ingredients ?? []);
   protected readonly greenhouses = computed(
     () => this.product.value()?.greenhouses.map((s) => s.greenhouse) ?? [],
   );
@@ -92,6 +93,12 @@ export class ProductDetailComponent {
   protected readonly usesProduct = usesProduct;
   protected readonly money = formatMoney;
   protected readonly date = formatDay;
+  /** "Magnesio 50 % · Químico · Agrovet" */
+  protected summary(product: ProductDetail): string {
+    return [ingredientLabel(product), product.category.name, product.brand]
+      .filter(Boolean)
+      .join(' · ');
+  }
 
   protected amount(product: ProductDetail, value: number): string {
     return formatAmount(value, product.unit);

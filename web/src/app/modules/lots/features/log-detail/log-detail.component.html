@@ -26,7 +26,14 @@
         <p hlmCardDescription>
           {{ log.lot.greenhouse.name }}, lote {{ log.lot.number }}, ciclo {{ log.cycle.number }}
         </p>
-        <h1 hlmCardTitle class="text-xl" [class.line-through]="log.voided" [class.text-muted-foreground]="log.voided">{{ log.name }}</h1>
+        <h1
+          hlmCardTitle
+          class="text-xl"
+          [class.line-through]="log.voided"
+          [class.text-muted-foreground]="log.voided"
+        >
+          {{ log.name }}
+        </h1>
       </div>
 
       @if (log.voided; as voided) {
@@ -77,13 +84,23 @@
 
       @if (log.canEdit) {
         <div hlmCardFooter class="mt-6 flex flex-col gap-2 border-t pt-6 sm:flex-row">
-          <a hlmBtn variant="outline" [routerLink]="['/logs', log.id, 'edit']" class="h-11 w-full text-base sm:w-auto">
+          <a
+            hlmBtn
+            variant="outline"
+            [routerLink]="['/logs', log.id, 'edit']"
+            class="h-11 w-full text-base sm:w-auto"
+          >
             <ng-icon name="lucidePencil" size="16" aria-hidden="true" />
             Editar registro
           </a>
 
           <hlm-alert-dialog>
-            <button hlmAlertDialogTrigger hlmBtn variant="ghost" class="h-11 w-full text-base text-destructive sm:w-auto">
+            <button
+              hlmAlertDialogTrigger
+              hlmBtn
+              variant="ghost"
+              class="h-11 w-full text-base text-destructive sm:w-auto"
+            >
               <ng-icon name="lucideBan" size="16" aria-hidden="true" />
               Anular registro
             </button>
@@ -146,8 +163,18 @@
                     <dt class="text-xs font-medium text-muted-foreground">{{ line.label }}</dt>
                     <dd class="flex flex-wrap items-center gap-x-2">
                       <span class="sr-only">Antes:</span>
-                      <span class="text-muted-foreground" [class.line-through]="!line.wasEmpty" [class.italic]="line.wasEmpty">{{ line.before }}</span>
-                      <ng-icon name="lucideArrowRight" size="14" class="shrink-0 text-muted-foreground" aria-hidden="true" />
+                      <span
+                        class="text-muted-foreground"
+                        [class.line-through]="!line.wasEmpty"
+                        [class.italic]="line.wasEmpty"
+                        >{{ line.before }}</span
+                      >
+                      <ng-icon
+                        name="lucideArrowRight"
+                        size="14"
+                        class="shrink-0 text-muted-foreground"
+                        aria-hidden="true"
+                      />
                       <span class="sr-only">Ahora:</span>
                       <span>{{ line.after }}</span>
                     </dd>
