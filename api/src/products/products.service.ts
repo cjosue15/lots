@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -18,6 +19,7 @@ import type {
   CreateProduct,
   StockAdjustment,
   StockEntry,
+  StockTransfer,
   UpdateCategory,
   UpdateIngredient,
   UpdateProduct,
@@ -120,6 +122,8 @@ export interface ProductMovement {
     name: string;
     lot: { number: number; greenhouse: string };
   } | null;
+  /** TRANSFER only: both greenhouses; its two movements share the id. */
+  transfer: { id: string; from: GreenhouseRef; to: GreenhouseRef } | null;
   createdAt: Date;
 }
 
@@ -297,6 +301,7 @@ export class ProductsService {
           quantity: true,
           unitCost: true,
           reason: true,
+          transferId: true,
           createdAt: true,
           greenhouse: { select: { id: true, name: true } },
           user: { select: { id: true, displayName: true } },
@@ -326,15 +331,25 @@ export class ProductsService {
       this.figures([id]),
     ]);
 
+    // Both greenhouses of each transfer: it leaves the negative one.
+    const transfers = new Map<string, { from?: GreenhouseRef; to?: GreenhouseRef }>();
+    for (const m of movements) {
+      if (!m.transferId) continue;
+      const ends = transfers.get(m.transferId) ?? {};
+      ends[m.quantity < 0 ? 'from' : 'to'] = m.greenhouse;
+      transfers.set(m.transferId, ends);
+    }
+
     // Each greenhouse keeps its own running balance.
     const balances = new Map<string, number>();
     const ledger: ProductMovement[] = movements.map(
-      ({ actionLogProduct, ...movement }) => {
+      ({ actionLogProduct, transferId, ...movement }) => {
         const balance = round(
           (balances.get(movement.greenhouse.id) ?? 0) + movement.quantity,
         );
         balances.set(movement.greenhouse.id, balance);
         const log = actionLogProduct?.actionLog;
+        const ends = transferId ? transfers.get(transferId) : undefined;
         return {
           ...movement,
           date: fromDbDate(movement.date),
@@ -349,6 +364,10 @@ export class ProductsService {
                 },
               }
             : null,
+          transfer:
+            transferId && ends?.from && ends.to
+              ? { id: transferId, from: ends.from, to: ends.to }
+              : null,
         };
       },
     );
@@ -451,6 +470,58 @@ export class ProductsService {
         userId,
       },
     });
+    return this.detail(id);
+  }
+
+  /**
+   * Moves stock between greenhouses: one movement out of the origin and one
+   * into the destination, same day and same id. It has no price, so costs
+   * don't change (prices are global).
+   */
+  async transfer(
+    id: string,
+    body: StockTransfer,
+    userId: string,
+  ): Promise<ProductDetail> {
+    const { fromGreenhouseId: from, toGreenhouseId: to, date } = body;
+    await this.assertMovementDate(id, from, date);
+    await this.assertMovementDate(id, to, date);
+    // What there was that day and what there is now: neither can go below 0.
+    const available = Math.min(
+      await this.stockIn(id, from, date),
+      await this.stockIn(id, from),
+    );
+    if (body.quantity > available) {
+      const { unit } = await this.assertProduct(id);
+      throw new BadRequestException(
+        available > 0
+          ? `En el invernadero de origen solo hay ${available.toLocaleString('es-PE')} ${UNIT_SYMBOLS[unit]}; no se puede transferir más`
+          : 'En el invernadero de origen no hay stock para transferir',
+      );
+    }
+    const shared = {
+      productId: id,
+      type: StockMovementType.TRANSFER,
+      date: toDbDate(date),
+      reason: body.reason,
+      transferId: randomUUID(),
+      userId,
+    };
+    await this.prisma.stockMovement.createMany({
+      data: [
+        { ...shared, greenhouseId: from, quantity: -body.quantity },
+        { ...shared, greenhouseId: to, quantity: body.quantity },
+      ],
+    });
+    return this.detail(id);
+  }
+
+  /** Removes both movements of a transfer, so each greenhouse goes back to its stock without it. */
+  async voidTransfer(id: string, transferId: string): Promise<ProductDetail> {
+    const { count } = await this.prisma.stockMovement.deleteMany({
+      where: { productId: id, transferId, type: StockMovementType.TRANSFER },
+    });
+    if (!count) throw new NotFoundException('La transferencia no existe');
     return this.detail(id);
   }
 
@@ -603,6 +674,23 @@ export class ProductsService {
     );
   }
 
+  /** A product's stock in one greenhouse, up to `date` (inclusive) when given. */
+  private async stockIn(
+    id: string,
+    greenhouseId: string,
+    date?: string,
+  ): Promise<number> {
+    const sum = await this.prisma.stockMovement.aggregate({
+      where: {
+        productId: id,
+        greenhouseId,
+        date: date ? { lte: toDbDate(date) } : undefined,
+      },
+      _sum: { quantity: true },
+    });
+    return round(sum._sum.quantity ?? 0);
+  }
+
   private async averageCosts(
     ids: string[],
   ): Promise<Map<string, number | null>> {
@@ -715,6 +803,8 @@ export class ProductsService {
     }
   }
 }
+
+const UNIT_SYMBOLS: Partial<Record<DoseUnit, string>> = { L: 'L', KG: 'kg', G: 'g' };
 
 export function stockKey(productId: string, greenhouseId: string): string {
   return `${productId}:${greenhouseId}`;

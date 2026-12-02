@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -31,6 +32,8 @@ import {
   stockAdjustmentSchema,
   type StockEntry,
   stockEntrySchema,
+  type StockTransfer,
+  stockTransferSchema,
   type UpdateCategory,
   updateCategorySchema,
   type UpdateIngredient,
@@ -60,7 +63,7 @@ export class ProductsController {
 }
 
 /**
- * Catalog (products, active ingredients and categories), stock entries and adjustments: admin and engineers (PLAN §14).
+ * Catalog (products, active ingredients and categories), stock entries, adjustments and transfers: admin and engineers (PLAN §14).
  * Engineers enter the price of each entry (from the invoice) but never see
  * prices or averages afterwards; costs stay admin only.
  */
@@ -135,6 +138,29 @@ export class AdminProductsController {
     @CurrentUser() user: AuthUser,
   ): Promise<ProductDetail> {
     return detailForRole(await this.products.adjust(id, body, user.id), user);
+  }
+
+  /** Admin and engineers alike, like entries and adjustments. */
+  @Post('products/:id/transfers')
+  async transfer(
+    @Param('id', { schema: uuidParam }) id: string,
+    @Body({ schema: stockTransferSchema }) body: StockTransfer,
+    @CurrentUser() user: AuthUser,
+  ): Promise<ProductDetail> {
+    return detailForRole(await this.products.transfer(id, body, user.id), user);
+  }
+
+  /** Voids a transfer: both of its movements are removed. */
+  @Delete('products/:id/transfers/:transferId')
+  async voidTransfer(
+    @Param('id', { schema: uuidParam }) id: string,
+    @Param('transferId', { schema: uuidParam }) transferId: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<ProductDetail> {
+    return detailForRole(
+      await this.products.voidTransfer(id, transferId),
+      user,
+    );
   }
 
   @Post('active-ingredients')

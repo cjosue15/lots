@@ -120,3 +120,21 @@ export const stockAdjustmentSchema = z.object({
   ),
 });
 export type StockAdjustment = z.infer<typeof stockAdjustmentSchema>;
+
+/** Moves stock from one greenhouse to another on the same day. */
+export const stockTransferSchema = z
+  .object({
+    fromGreenhouseId: z.uuid('Elige el invernadero de origen'),
+    toGreenhouseId: z.uuid('Elige el invernadero de destino'),
+    quantity: z
+      .number('Escribe la cantidad')
+      .positive('La cantidad debe ser mayor que 0')
+      .max(1_000_000),
+    date: daySchema,
+    reason: optionalText(300),
+  })
+  .refine((body) => body.fromGreenhouseId !== body.toGreenhouseId, {
+    message: 'El origen y el destino deben ser distintos',
+    path: ['toGreenhouseId'],
+  });
+export type StockTransfer = z.infer<typeof stockTransferSchema>;

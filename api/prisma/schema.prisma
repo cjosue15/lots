@@ -40,6 +40,8 @@ enum StockMovementType {
   ENTRY
   APPLICATION
   ADJUSTMENT
+  /// Half of a transfer between greenhouses: negative in the origin, positive in the destination.
+  TRANSFER
 }
 
 /// How a product was applied: through the irrigation system or sprayed.
@@ -232,6 +234,8 @@ model StockMovement {
   unitCost           Float?
   /// Set on APPLICATION; removed with the applied product.
   actionLogProductId String?           @unique
+  /// Set on TRANSFER: the same id on its two movements, which are voided together.
+  transferId         String?
   reason             String?
   userId             String
   createdAt          DateTime          @default(now())
@@ -242,6 +246,7 @@ model StockMovement {
   user             User              @relation(fields: [userId], references: [id])
 
   @@index([productId, greenhouseId, date])
+  @@index([transferId])
 }
 
 /// Audit trail: one row per edit, written in the same transaction.
