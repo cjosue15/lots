@@ -221,6 +221,8 @@ export const WORKER_ACTIONS: Readonly<Record<string, WorkerAction>> = {
   },
   'evaluar-fertilizantes': { motion: 'note', props: ['clipboard', 'pencil'] },
   cosecha: { motion: 'harvest', props: ['basket'], phase: 7, ridge: 'harvest-fruit' },
+  // Harvest days after the first one: the same picking as Iniciar la cosecha.
+  'en-cosecha': { motion: 'harvest', props: ['basket'], phase: 7, ridge: 'harvest-fruit' },
   // Fin de cosecha: the plants still standing, nothing left to pick; the
   // worker walks the aisle checking them.
   'fin-cosecha': { motion: 'inspect', props: ['clipboard'], phase: 7, noFruit: true },
