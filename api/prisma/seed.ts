@@ -95,6 +95,7 @@ const PHASES: [name: string, actions: ActionSeed[]][] = [
       ],
       ['evaluar-fertilizantes', 'Evaluar fertilizantes', FERTILIZER_EVAL],
       ['cosecha', 'Iniciar la cosecha', NONE],
+      ['en-cosecha', 'En cosecha', NONE],
     ],
   ],
   ['Fin de cosecha', [['fin-cosecha', 'Terminar la cosecha', NONE]]],
