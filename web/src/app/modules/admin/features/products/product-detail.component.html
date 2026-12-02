@@ -53,6 +53,24 @@
           </ng-template>
         </app-form-sheet>
       }
+      <button hlmBtn variant="outline" [appFormSheetTrigger]="transferSheet">
+        <ng-icon name="lucideArrowLeftRight" size="16" aria-hidden="true" />
+        Transferir
+      </button>
+      <app-form-sheet
+        #transferSheet
+        [title]="'Transferir ' + p.name"
+        description="Pasa stock de un invernadero a otro."
+      >
+        <ng-template appFormSheetBody let-close>
+          <app-stock-transfer-form
+            [product]="p"
+            [initial]="greenhouse() || null"
+            (saved)="updated($event, close)"
+            (cancelled)="close()"
+          />
+        </ng-template>
+      </app-form-sheet>
       <button hlmBtn variant="outline" [appFormSheetTrigger]="adjustSheet">Ajustar stock</button>
       <app-form-sheet
         #adjustSheet
@@ -275,6 +293,43 @@
                     Lote {{ log.lot.number }}
                   </a>
                   <span class="block text-xs text-muted-foreground">{{ log.name }}</span>
+                } @else if (m.transfer; as t) {
+                  <div class="flex flex-wrap items-center gap-x-2">
+                    <span>
+                      {{ m.quantity < 0 ? 'Hacia ' + t.to.name : 'Desde ' + t.from.name }}
+                    </span>
+                    <hlm-alert-dialog>
+                      <button
+                        hlmBtn
+                        hlmAlertDialogTrigger
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        class="h-auto px-0 text-muted-foreground"
+                        [disabled]="busy()"
+                      >
+                        Anular
+                      </button>
+                      <hlm-alert-dialog-content *hlmAlertDialogPortal="let ctx">
+                        <hlm-alert-dialog-header>
+                          <h2 hlmAlertDialogTitle>¿Anular la transferencia?</h2>
+                          <p hlmAlertDialogDescription>
+                            {{ amount(p, m.quantity < 0 ? -m.quantity : m.quantity) }} vuelven de {{ t.to.name }} a
+                            {{ t.from.name }}. Se borran sus dos movimientos.
+                          </p>
+                        </hlm-alert-dialog-header>
+                        <hlm-alert-dialog-footer>
+                          <button hlmAlertDialogCancel>Cancelar</button>
+                          <button hlmAlertDialogAction (click)="ctx.close(); voidTransfer(p, m)">
+                            Anular transferencia
+                          </button>
+                        </hlm-alert-dialog-footer>
+                      </hlm-alert-dialog-content>
+                    </hlm-alert-dialog>
+                  </div>
+                  @if (m.reason) {
+                    <span class="block text-xs text-muted-foreground">{{ m.reason }}</span>
+                  }
                 } @else if (m.reason) {
                   {{ m.reason }}
                 } @else {

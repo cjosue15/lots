@@ -83,6 +83,23 @@ export class AdminService {
     return this.http.post<ProductDetail>(`${this.api}/products/${id}/adjustments`, body);
   }
 
+  transferStock(
+    id: string,
+    body: {
+      fromGreenhouseId: string;
+      toGreenhouseId: string;
+      quantity: number;
+      date: string;
+      reason: string;
+    },
+  ): Observable<ProductDetail> {
+    return this.http.post<ProductDetail>(`${this.api}/products/${id}/transfers`, body);
+  }
+
+  voidTransfer(id: string, transferId: string): Observable<ProductDetail> {
+    return this.http.delete<ProductDetail>(`${this.api}/products/${id}/transfers/${transferId}`);
+  }
+
   createIngredient(body: { name: string; categoryId: string }): Observable<AdminProducts> {
     return this.http.post<AdminProducts>(`${this.api}/active-ingredients`, body);
   }

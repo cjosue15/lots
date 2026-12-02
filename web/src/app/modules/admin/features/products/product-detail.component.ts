@@ -2,7 +2,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideChevronLeft, lucideMinus, lucidePlus } from '@ng-icons/lucide';
+import { lucideArrowLeftRight, lucideChevronLeft, lucideMinus, lucidePlus } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmAlertDialogImports } from '@spartan-ng/helm/alert-dialog';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
@@ -27,9 +27,13 @@ import { AuthService } from '../../../auth/services/auth.service';
 import { AdminService } from '../../services/admin.service';
 import { ProductFormComponent } from './product-form.component';
 import { showSaveError } from './show-save-error';
-import { StockAdjustFormComponent, StockEntryFormComponent } from './stock-forms.component';
+import {
+  StockAdjustFormComponent,
+  StockEntryFormComponent,
+  StockTransferFormComponent,
+} from './stock-forms.component';
 
-/** One product: stock per greenhouse, entries and adjustments, and its ledger (kárdex). */
+/** One product: stock per greenhouse, entries, adjustments and transfers, and its ledger (kárdex). */
 @Component({
   selector: 'app-product-detail',
   imports: [
@@ -44,8 +48,9 @@ import { StockAdjustFormComponent, StockEntryFormComponent } from './stock-forms
     ProductFormComponent,
     StockAdjustFormComponent,
     StockEntryFormComponent,
+    StockTransferFormComponent,
   ],
-  providers: [provideIcons({ lucideChevronLeft, lucideMinus, lucidePlus })],
+  providers: [provideIcons({ lucideArrowLeftRight, lucideChevronLeft, lucideMinus, lucidePlus })],
   templateUrl: './product-detail.component.html',
 })
 export class ProductDetailComponent {
@@ -118,6 +123,23 @@ export class ProductDetailComponent {
   protected updated(detail: ProductDetail, close?: () => void): void {
     this.product.set(detail);
     close?.();
+  }
+
+  /** Removes both movements of the transfer: each greenhouse gets its stock back. */
+  protected async voidTransfer(product: ProductDetail, movement: ProductMovement): Promise<void> {
+    const transfer = movement.transfer;
+    if (!transfer) return;
+    this.busy.set(true);
+    try {
+      this.product.set(await firstValueFrom(this.admin.voidTransfer(product.id, transfer.id)));
+      toast.success(
+        `Transferencia anulada: ${formatAmount(Math.abs(movement.quantity), product.unit)} vuelven a ${transfer.from.name}`,
+      );
+    } catch (error) {
+      showSaveError(error);
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   protected async setActive(product: ProductDetail, active: boolean): Promise<void> {

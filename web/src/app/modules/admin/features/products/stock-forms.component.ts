@@ -8,7 +8,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -329,6 +329,188 @@ export class StockAdjustFormComponent extends GreenhouseStockForm {
       );
       toast.success(
         `Stock de ${this.greenhouseName(greenhouseId)} ajustado a ${formatAmount(counted!, detail.unit)}`,
+      );
+      this.saved.emit(detail);
+    } catch (error) {
+      showSaveError(error);
+    } finally {
+      this.saving.set(false);
+    }
+  }
+}
+
+/**
+ * "Transferir": moves stock from one greenhouse to another. The origin is the
+ * base form's greenhouse; it can't send more than it has.
+ */
+@Component({
+  selector: 'app-stock-transfer-form',
+  imports: [...FORM_IMPORTS, HlmTextareaImports],
+  template: `
+    @let unit = symbol();
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <hlm-field-group class="gap-4">
+        <div class="grid gap-4 sm:grid-cols-2">
+          <hlm-field>
+            <label hlmFieldLabel for="transfer-from">Desde</label>
+            <hlm-select formControlName="fromGreenhouseId" [itemToString]="greenhouseName">
+              <hlm-select-trigger buttonId="transfer-from" class="w-full">
+                <hlm-select-value placeholder="Elige uno" />
+              </hlm-select-trigger>
+              <hlm-select-content *hlmSelectPortal>
+                @for (s of product().greenhouses; track s.greenhouse.id) {
+                  <hlm-select-item [value]="s.greenhouse.id">
+                    {{ s.greenhouse.name }} · {{ amount(s.stock) }}
+                  </hlm-select-item>
+                }
+              </hlm-select-content>
+            </hlm-select>
+            <hlm-field-error validator="required">Elige el invernadero de origen.</hlm-field-error>
+          </hlm-field>
+          <hlm-field>
+            <label hlmFieldLabel for="transfer-to">Hacia</label>
+            <hlm-select formControlName="toGreenhouseId" [itemToString]="greenhouseName">
+              <hlm-select-trigger buttonId="transfer-to" class="w-full">
+                <hlm-select-value placeholder="Elige uno" />
+              </hlm-select-trigger>
+              <hlm-select-content *hlmSelectPortal>
+                @for (s of destinations(); track s.greenhouse.id) {
+                  <hlm-select-item [value]="s.greenhouse.id">{{ s.greenhouse.name }}</hlm-select-item>
+                }
+              </hlm-select-content>
+            </hlm-select>
+            <hlm-field-error validator="required">Elige el invernadero de destino.</hlm-field-error>
+          </hlm-field>
+        </div>
+        <hlm-field>
+          <label hlmFieldLabel for="transfer-quantity">Cantidad a transferir ({{ unit }})</label>
+          <input
+            hlmInput
+            id="transfer-quantity"
+            type="number"
+            inputmode="decimal"
+            min="0"
+            step="any"
+            formControlName="quantity"
+            aria-describedby="transfer-available"
+          />
+          <p hlmFieldDescription id="transfer-available">
+            @if (selected(); as s) {
+              Hay {{ amount(s.stock) }} en {{ s.greenhouse.name }}.
+            }
+          </p>
+          <hlm-field-error validator="required">Escribe la cantidad.</hlm-field-error>
+          <hlm-field-error validator="min">Debe ser mayor que 0.</hlm-field-error>
+          <hlm-field-error validator="max">No puede pasar del stock del origen.</hlm-field-error>
+        </hlm-field>
+        <hlm-field>
+          <label hlmFieldLabel for="transfer-reason">Motivo (opcional)</label>
+          <textarea
+            hlmTextarea
+            id="transfer-reason"
+            formControlName="reason"
+            rows="2"
+            placeholder="Por ejemplo, se acabó en Carmen Alto"
+          ></textarea>
+        </hlm-field>
+        <hlm-field>
+          <label hlmFieldLabel for="transfer-date">Fecha</label>
+          <app-date-field
+            inputId="transfer-date"
+            formControlName="date"
+            [min]="transferMinDate()"
+            [max]="today"
+          />
+        </hlm-field>
+      </hlm-field-group>
+      <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button hlmBtn type="button" variant="outline" (click)="cancelled.emit()">Cancelar</button>
+        <button hlmBtn type="submit" [disabled]="saving()">
+          @if (saving()) {
+            <hlm-spinner class="size-4" aria-hidden="true" />
+          }
+          Transferir
+        </button>
+      </div>
+    </form>
+  `,
+})
+export class StockTransferFormComponent extends GreenhouseStockForm {
+  private readonly admin = inject(AdminService);
+
+  readonly product = input.required<ProductDetail>();
+  /** Origin to preselect. */
+  readonly initial = input<string | null>(null);
+  readonly saved = output<ProductDetail>();
+  readonly cancelled = output<void>();
+
+  protected readonly today = todayInPeru();
+  protected readonly saving = signal(false);
+  protected readonly symbol = computed(() => DOSE_SYMBOLS[this.product().unit]);
+  protected readonly amount = (value: number) => formatAmount(value, this.product().unit);
+
+  protected readonly form = this.fb.group({
+    fromGreenhouseId: this.greenhouseControl,
+    toGreenhouseId: ['', Validators.required],
+    quantity: this.fb.control<number | null>(null, [Validators.required, Validators.min(0.0001)]),
+    reason: ['', Validators.maxLength(300)],
+    date: [this.today, Validators.required],
+  });
+
+  private readonly toId = toSignal(this.form.controls.toGreenhouseId.valueChanges, {
+    initialValue: '',
+  });
+
+  /** Every greenhouse but the origin. */
+  protected readonly destinations = computed(() =>
+    this.product().greenhouses.filter((s) => s.greenhouse.id !== this.selected()?.greenhouse.id),
+  );
+
+  /** Not before the initial count of either greenhouse. */
+  protected readonly transferMinDate = computed(() => {
+    const to = this.product().greenhouses.find((s) => s.greenhouse.id === this.toId());
+    const dates = [this.minDate(), to?.initialDate ?? undefined].filter((d) => d !== undefined);
+    return dates.sort().at(-1);
+  });
+
+  constructor() {
+    super();
+    // The quantity can't pass the origin's stock, and the destination can't be the origin.
+    this.greenhouseControl.valueChanges.pipe(takeUntilDestroyed()).subscribe((from) => {
+      const stock = this.product().greenhouses.find((s) => s.greenhouse.id === from)?.stock ?? 0;
+      const quantity = this.form.controls.quantity;
+      quantity.setValidators([
+        Validators.required,
+        Validators.min(0.0001),
+        Validators.max(Math.max(stock, 0)),
+      ]);
+      quantity.updateValueAndValidity();
+      if (this.form.controls.toGreenhouseId.value === from) {
+        this.form.controls.toGreenhouseId.setValue('');
+      }
+    });
+  }
+
+  protected async submit(): Promise<void> {
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    const { fromGreenhouseId, toGreenhouseId, quantity, reason, date } = this.form.getRawValue();
+    const product = this.product();
+    this.saving.set(true);
+    try {
+      const detail = await firstValueFrom(
+        this.admin.transferStock(product.id, {
+          fromGreenhouseId,
+          toGreenhouseId,
+          quantity: quantity!,
+          reason: reason.trim(),
+          date,
+        }),
+      );
+      toast.success(
+        `${formatAmount(quantity!, product.unit)} de ${product.name} pasaron de ${this.greenhouseName(fromGreenhouseId)} a ${this.greenhouseName(toGreenhouseId)}`,
       );
       this.saved.emit(detail);
     } catch (error) {

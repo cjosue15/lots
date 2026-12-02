@@ -3,7 +3,7 @@ import type { DoseUnit } from '../../lots/models/lot.model';
 /** OUT: zero or negative stock. LOW: below the minimum. */
 export type StockStatus = 'OK' | 'LOW' | 'OUT';
 
-export type StockMovementType = 'INITIAL' | 'ENTRY' | 'APPLICATION' | 'ADJUSTMENT';
+export type StockMovementType = 'INITIAL' | 'ENTRY' | 'APPLICATION' | 'ADJUSTMENT' | 'TRANSFER';
 
 export interface GreenhouseRef {
   id: string;
@@ -87,6 +87,8 @@ export interface ProductMovement {
   reason: string | null;
   user: { id: string; displayName: string };
   log: { id: string; name: string; lot: { number: number; greenhouse: string } } | null;
+  /** TRANSFER only: both greenhouses; its two movements share the id and are voided together. */
+  transfer: { id: string; from: GreenhouseRef; to: GreenhouseRef } | null;
   createdAt: string;
 }
 
@@ -150,6 +152,7 @@ export const MOVEMENT_LABELS: Record<StockMovementType, string> = {
   ENTRY: 'Ingreso',
   APPLICATION: 'Aplicación',
   ADJUSTMENT: 'Ajuste',
+  TRANSFER: 'Transferencia',
 };
 
 /** "S/ 30,00" */
