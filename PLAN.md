@@ -68,7 +68,7 @@ Que los ingenieros registren desde el celular **lo que se hizo hoy en cada lote*
 | 5 | Descomposición | Regar interdiario para descomponer el guano y la broza (10 a 15 días) |
 | 6 | Plantines | Recibir los plantines · Trasplantar (en la primera hoja). El fungicida y enraizante (3 a 4 días después del trasplante) se registra con la acción general |
 | 7 | Crecimiento | Crecimiento · Iniciar el tutorado (con la 5.ª hoja, unos 20 días después). Limpiar la planta (diario o interdiario) se registra con la acción general |
-| 8 | Producción | Aplicar fertilizante de producción (3 veces por semana) · Evaluar fertilizantes (a los 35 días) · Iniciar la cosecha |
+| 8 | Producción | Aplicar fertilizante de producción (3 veces por semana) · Evaluar fertilizantes (a los 35 días) · Iniciar la cosecha · En cosecha |
 | 9 | Fin de cosecha | Terminar la cosecha |
 
 ### Acciones generales (sin fase)
