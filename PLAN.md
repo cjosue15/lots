@@ -372,7 +372,7 @@ Las facturas de compra **no** se registran aquí: ya las lleva otra aplicación.
 
 ### Qué se quiere lograr
 
-- **Catálogo:** cada producto con su nombre comercial, su **ingrediente activo principal**, la concentración de ese ingrediente, la marca y la medida en que se compra (LT, KG o GR). La categoría (químico, fertilizante…) es del ingrediente.
+- **Catálogo:** cada producto con su nombre comercial, sus **ingredientes activos** (uno o más, cada uno con su concentración), sus **categorías** (una o más: químico, fertilizante, foliar…), la marca y la medida en que se compra (LT, KG o GR).
 - **Ingresos de stock:** cuando llega un producto, el administrador anota cuánto entró y a qué precio por unidad (obligatorio, lo copia de la factura). Cada ingreso **suma** al stock.
 - **Consumo:** al registrar una aplicación (§8), el producto se elige del catálogo y lo usado **se descuenta** del stock.
 - **Historial (kárdex):** por producto, todas sus entradas y salidas con fecha, lote y responsable, y el stock que queda después de cada una.
@@ -386,9 +386,11 @@ Las facturas de compra **no** se registran aquí: ya las lleva otra aplicación.
 - **El precio es global:** el costo promedio de un producto se calcula con los ingresos de todos los invernaderos juntos.
 - **Transferencias entre invernaderos:** con «Transferir» en el detalle del producto se pasa una cantidad de un invernadero a otro (por ejemplo, 5 L de Bungalows a Carmen Alto). Se guarda como dos movimientos `TRANSFER` con el mismo día y la misma transferencia: uno resta en el origen y otro suma en el destino. No se puede transferir más de lo que hay en el origen (ni ese día ni hoy), ni con fecha anterior al inventario inicial de alguno de los dos. No lleva precio: como el precio es global, no cambia los costos. Se puede **anular**: se borran sus dos movimientos y cada invernadero vuelve a su stock sin ella.
 - **El administrador y los ingenieros** crean y editan productos y categorías, registran los ingresos de stock, hacen los ajustes de inventario y las transferencias entre invernaderos. Los ingenieros entran por "Inventario" en la barra superior (`/admin/products`), solo ven esa sección de la administración y escriben el precio de cada ingreso (lo copian de la factura que reciben con el producto), pero **no ven precios después**: la API les devuelve el costo promedio y el precio de cada movimiento vacíos, y la pestaña "Costos" sigue solo para el admin.
-- **Categorías iniciales:** Químico y Fertilizante. El administrador puede agregar más después.
-- **Se agrupa por ingrediente activo principal.** En campo se pide el ingrediente ("aplica Magnesio"), no la marca: el mismo ingrediente viene en varios productos comerciales, de distintas marcas y concentraciones (uno al 50 %, otro al 100 %), y el ingeniero elige cuál usar. Un producto puede traer varios ingredientes, pero solo se registra el principal (los secundarios quedan para después). La categoría pasa al ingrediente: todos sus productos la comparten.
-- **El stock y el costo siguen siendo por producto comercial.** Un 50 % y un 100 % no se suman como si fueran lo mismo, y cada uno tiene su precio. Lo que se suma por ingrediente es el costo (pestaña "Costos"), sin cantidad.
+- **Categoría inicial:** Fertilizante. Las demás las crea el seed del inventario o el administrador.
+- **Un producto tiene uno o más ingredientes activos, cada uno con su concentración.** Por ejemplo, Fertichem trae Nitrógeno 11 %, Fósforo 8 % y Potasio 6 %. En campo se pide el ingrediente ("aplica Magnesio"), no la marca: el mismo ingrediente viene en varios productos comerciales, de distintas marcas y concentraciones, y el ingeniero elige cuál usar. Por eso el catálogo es una **lista de productos** con su composición, y se busca por ingrediente: "Magnesio" encuentra todos los productos que lo traen. No se agrupa por ingrediente, porque un producto con tres ingredientes saldría tres veces.
+- **La concentración se guarda como la trae la etiqueta:** un número y su unidad, que puede ser `%` (sin decir la base), `% p/p`, `% p/v`, `% v/v`, `g/L`, `g/kg` o `ml/L`. Donde la equivalencia es exacta, se muestra al lado: g/L ↔ % p/v y g/kg ↔ % p/p (÷ 10 o × 10), y ml/L ↔ % v/v. Por ejemplo, "Fluopyram 500 g/L (50 % p/v)". Entre p/p y p/v no hay equivalencia sin la densidad del producto, que no se registra, así que no se convierte. Un "%" a secas se guarda tal cual: no se deduce si es p/p o p/v. Si alguien sabe la base, edita el producto. Límites: % hasta 100, g/kg y ml/L hasta 1000, g/L hasta 2000 (un líquido denso puede pasar de 1000).
+- **Las categorías son del producto, y puede tener varias** (por ejemplo, Foliar y Fertilizante). El ingrediente es solo un nombre que se reutiliza entre productos. Una categoría mal puesta se corrige editando el producto; una categoría que no debía existir se quita de sus productos y se desactiva.
+- **El stock y el costo siguen siendo por producto comercial.** Un 50 % y un 100 % no se suman como si fueran lo mismo, y cada uno tiene su precio. El costo no se reparte entre los ingredientes de un producto: no hay forma de saber cuánto del precio de Fertichem es del Nitrógeno.
 - **La cantidad de la aplicación es el total usado en ese lote** (no la concentración por cilindro), y es lo que se descuenta del stock. En el formulario el campo pasa a llamarse "Cantidad usada".
 - **Solo productos del catálogo.** Si un producto no está, el ingeniero lo crea en "Inventario" y luego registra la aplicación.
 - **Costo por lote y por ciclo:** sí se quiere. No se guarda en ninguna tabla: se calcula a partir de lo usado y del precio de cada ingreso (§14, "Costo"). **Solo lo ve el administrador.**
@@ -411,8 +413,10 @@ Las facturas de compra **no** se registran aquí: ya las lleva otra aplicación.
 | Modelo (concepto) | Campos |
 |---|---|
 | `ProductCategory` (categoría) | id, name (único), active |
-| `ActiveIngredient` (ingrediente activo) | id, name (único), categoryId, active |
-| `Product` (producto) | id, name (nombre comercial, único), ingredientId (ingrediente principal), concentration (% del ingrediente, opcional, hasta 100), brand (opcional), unit (L/KG/G, del enum `DoseUnit`), active |
+| `ActiveIngredient` (ingrediente activo) | id, name (único), active |
+| `Product` (producto) | id, name (nombre comercial, único), brand (opcional), unit (L/KG/G, del enum `DoseUnit`), active |
+| `ProductIngredient` (composición) | productId, ingredientId (únicos juntos), concentration (opcional, como en la etiqueta), concentrationUnit (PERCENT, PERCENT_WW, PERCENT_WV, PERCENT_VV, G_L, G_KG o ML_L; va siempre que haya concentración), order (el orden en que se escribió). Al menos uno por producto |
+| `ProductCategoryLink` (categorías del producto) | productId, categoryId (únicos juntos). Al menos una por producto |
 | `ProductGreenhouse` (mínimo por invernadero) | productId, greenhouseId (únicos juntos), minStock |
 | `StockMovement` (movimiento) | id, productId, greenhouseId, date, quantity (positiva entra, negativa sale, en la unidad del producto), type (INITIAL/ENTRY/APPLICATION/ADJUSTMENT), unitCost (obligatorio en INITIAL y ENTRY, vacío en los demás), actionLogProductId, reason, userId, createdAt |
 
@@ -430,17 +434,20 @@ Hoy ya hay productos en uso y nada de lo aplicado antes se puede reconstruir. Po
    | Invernadero | Producto | Ingrediente activo | Categoría | Concentración | Marca | Unidad | Cantidad | Costo unitario | Stock mínimo |
    |---|---|---|---|---|---|---|---|---|---|
    | Carmen Alto | SunOff | Magnesio | Fertilizante | 50 | Agrovet | L | 10 | 25.00 | 2 |
+   | Bungalows | Fertichem | Nitrógeno, Fósforo, Potasio | Foliar, Fertilizante | 11%; 8%; 6% | Chemie | L | 18 | 40.00 | 2 |
+   | Bungalows | Verango | Fluopyram | Nematicida | 500 g/L | Bayer | L | 1 | 300.00 | 0.5 |
 
    - **Invernadero:** el nombre exacto de uno de los del seed (`El Dorado`, `Bungalows` o `Carmen Alto`).
-   - **Ingrediente activo:** el principal del producto. Uno existente o uno nuevo, que el seed crea.
-   - **Categoría:** la del ingrediente: una existente (`Químico`, `Fertilizante`) o una nueva, que el seed crea. Debe ser la misma en todas las filas de ese ingrediente.
-   - **Concentración y marca:** opcionales (se pueden dejar vacías o quitar las columnas). La concentración es el porcentaje del ingrediente, mayor que 0 y hasta 100 (acepta "50" o "50%").
-   - **Producto:** el nombre comercial. El mismo nombre en varios invernaderos es el mismo producto, así que su ingrediente, concentración, marca y unidad deben coincidir en todas sus filas.
+   - **Ingrediente activo:** uno o más, separados por coma, punto y coma o barra ("Nitrógeno, Fósforo, Potasio"). Existentes o nuevos, que el seed crea.
+   - **Categoría:** una o más, separadas igual ("Foliar / Fertilizante"). Existentes (`Fertilizante`) o nuevas, que el seed crea.
+   - **Concentración y marca:** opcionales (se pueden dejar vacías o quitar las columnas). La concentración va **una por ingrediente y en el mismo orden**, separadas con punto y coma ("11%; 8%; 6%"), cada una como en la etiqueta: "50", "50%", "50% p/v", "500 g/L", "20 g/kg", "10 ml/L". Un número solo o con "%" se guarda como `%` sin base. Con varios ingredientes y sin punto y coma también se separan con coma ("11%, 8%"), pero si llevan decimales con coma hay que usar punto y coma ("2,5%; 3%"). La barra nunca separa, porque es parte de g/L o p/v. Vacía, el producto queda sin concentraciones; un hueco ("10;") deja sin concentración solo a ese ingrediente.
+   - **Producto:** el nombre comercial. El mismo nombre en varios invernaderos es el mismo producto, así que sus ingredientes, concentraciones, categorías, marca y unidad deben coincidir en todas sus filas (los nombres pueden ir en otro orden).
+   - Cada ingrediente y cada categoría se escribe igual en toda la tabla: "Fósforo" y "fosforo" se toman como un error, para no crear duplicados.
    - **Unidad:** L, KG o G. El costo unitario es por esa unidad, tomado de la última factura (obligatorio, como en cualquier ingreso).
    - Si un producto no está en un invernadero, no lleva fila para él.
 3. **Se ejecuta el seed de producción** con la tabla y la fecha del conteo. Crea las categorías, ingredientes activos y productos que falten, el mínimo de cada producto en cada invernadero y un movimiento `INITIAL` por fila, con la fecha del conteo y a nombre del administrador. Requisitos y reglas:
    - El administrador debe existir en `User`: tiene que haber entrado una vez a la web antes de ejecutarlo.
-   - Primero valida toda la tabla. Si un nombre de invernadero no coincide, un producto tiene ingredientes o unidades distintas entre filas, un ingrediente tiene categorías distintas, o falta un dato, se detiene sin guardar nada e indica la fila que falló.
+   - Primero valida toda la tabla. Si un nombre de invernadero no coincide, un producto tiene ingredientes, concentraciones, categorías o unidades distintas entre filas, hay más o menos concentraciones que ingredientes, un nombre está escrito de dos formas, o falta un dato, se detiene sin guardar nada e indica la fila que falló.
    - Guarda todo en una transacción y solo corre si todavía no hay movimientos `INITIAL`, así que ejecutarlo dos veces no duplica nada.
    - Es un script aparte del seed de la plantilla (`prisma/seed.ts`), que sigue sin tocar el inventario: `prisma/seed-inventory.ts`. Desde `api/`:
 
@@ -449,7 +456,7 @@ Hoy ya hay productos en uso y nada de lo aplicado antes se puede reconstruir. Po
      ```
 
      `prisma/inventory-template.csv` trae los encabezados. El CSV puede venir separado por comas o por punto y coma (como lo exporta Excel), los encabezados no distinguen mayúsculas ni tildes, y los decimales pueden ir con punto o coma. La unidad acepta L, KG o G (también LT y GR). El stock mínimo vacío vale 0.
-   - Un producto que ya existe en la app (creado antes desde la administración) se usa tal cual: su unidad y su ingrediente deben coincidir con la tabla, igual que la categoría de un ingrediente que ya existe. Si un nombre de producto, ingrediente o categoría solo difiere de uno existente en mayúsculas o tildes, se detiene y pide escribirlo igual, para no crear duplicados.
+   - Un producto que ya existe en la app (creado antes desde la administración) se usa tal cual: su unidad, sus ingredientes y sus categorías deben coincidir con la tabla. Si un nombre de producto, ingrediente o categoría solo difiere de uno existente en mayúsculas o tildes, se detiene y pide escribirlo igual, para no crear duplicados.
 4. **Desde ese día se registra todo:** cada ingreso y cada aplicación.
 5. **Las aplicaciones con fecha anterior al inventario inicial del invernadero del lote no tocan el stock.** Se pueden registrar en el historial del lote, pero no descuentan nada, porque ese consumo ya está reflejado en el conteo. Los ingresos y ajustes tampoco pueden tener fecha anterior al conteo.
 6. **Toda otra aplicación descuenta, aunque el stock quede negativo.** Es lo normal cuando el producto se usa antes de que se registre la factura: el stock baja, por ejemplo a −2 L, y vuelve a cuadrar al registrar el ingreso. Un stock negativo avisa que falta registrar un ingreso. Para un producto que no se contó en ese invernadero (o creado después desde la administración) no hay fecha límite. Si se usa antes de su primer ingreso, su costo toma el precio de ese ingreso.
@@ -459,13 +466,15 @@ Hoy ya hay productos en uso y nada de lo aplicado antes se puede reconstruir. Po
 
 Es un cálculo, no un dato que se guarde: cantidad usada × precio por unidad del producto, tomado de sus ingresos. Si el mismo producto entró a precios distintos, se usa el **costo promedio**, con los ingresos de todos los invernaderos juntos. Por ejemplo, si entró 1 LT a S/ 120 y luego 1 LT a S/ 140, el litro vale S/ 130. El costo de un lote o de un ciclo es la suma de lo que costó cada aplicación que se hizo en él.
 
+La pestaña "Costos" muestra el **gasto total** del rango, el costo **por lote y ciclo**, **por categoría** y **por producto** (con su composición, categorías, cantidad usada y una fila de total). Un producto con varias categorías aparece completo en cada una, así que la tabla por categoría **no lleva total**: lo avisa con una nota. El total sale de la tabla por producto, donde cada producto cuenta una vez. No hay tabla por ingrediente, porque el costo de un producto no se reparte entre sus ingredientes. El detalle de cada ciclo muestra su total y la tabla por producto.
+
 ### Pantallas
 
 Las pantallas del administrador (catálogo, detalle del producto y costos) se diseñan **para web, en escritorio**: el administrador las usa desde la computadora. Pueden aprovechar el ancho con tablas y columnas, y en el celular solo tienen que verse bien, sin estar pensadas para él. El formulario de los ingenieros sigue pensado para el celular.
 
-- **Administración, Productos:** el catálogo **agrupado por ingrediente activo**, con la concentración de cada producto y una columna de stock por invernadero, cada una con su alerta, filtrable por categoría y por invernadero, y con búsqueda por producto, ingrediente o marca. Desde ahí se crean productos (ingrediente principal, nombre comercial, marca, concentración, unidad y el mínimo de cada invernadero, sin stock inicial: empiezan en 0), ingredientes activos (nombre y categoría; se editan y desactivan) y categorías.
+- **Administración, Productos:** el catálogo como **lista de productos**, con su composición ("Nitrógeno 11 % · Fósforo 8 % · Potasio 6 %", "Fluopyram 500 g/L (50 % p/v)"), sus categorías y una columna de stock por invernadero, cada una con su alerta. Se filtra por categoría (muestra los productos que la tienen entre las suyas) y por invernadero, y se busca por producto, cualquiera de sus ingredientes o marca. Desde ahí se crean productos (nombre comercial, marca, una fila por ingrediente con su concentración y la unidad de la etiqueta, una o más categorías, unidad y el mínimo de cada invernadero, sin stock inicial: empiezan en 0), ingredientes activos (solo el nombre; se editan y desactivan) y categorías.
 - **Detalle del producto:** el stock y el mínimo de cada invernadero, el kárdex con su invernadero (filtrable) y los botones "Ingresar stock" (invernadero, cantidad, fecha y precio por unidad) y "Ajustar stock" (invernadero, cantidad y motivo).
-- **Formulario de registro (ingenieros):** cuando la acción es de tipo aplicación (`APPLICATION`), el campo "Nombre" de cada producto deja de ser texto libre y pasa a ser un **selector con todos los productos activos del catálogo**, agrupados por ingrediente activo (con su categoría) y con búsqueda por ingrediente, nombre comercial o marca. Cada opción muestra su concentración y marca, y el stock que queda **en el invernadero del lote** (por ejemplo, "Bayfolan · 2,5 L"). Los productos sin stock también aparecen, marcados como "Sin stock", porque la app no bloquea (§14, "Reglas"). Los desactivados no aparecen. Al elegir un producto, la unidad de la cantidad solo ofrece las de su tipo (volumen o peso).
+- **Formulario de registro (ingenieros):** cuando la acción es de tipo aplicación (`APPLICATION`), el campo "Nombre" de cada producto deja de ser texto libre y pasa a ser un **selector con todos los productos activos del catálogo**, por nombre, con búsqueda por ingrediente, nombre comercial, marca o categoría. Cada opción muestra su composición y el stock que queda **en el invernadero del lote** (por ejemplo, "Bayfolan · 2,5 L"). Los productos sin stock también aparecen, marcados como "Sin stock", porque la app no bloquea (§14, "Reglas"). Los desactivados no aparecen. Al elegir un producto, la unidad de la cantidad solo ofrece las de su tipo (volumen o peso).
 
 ### Orden de construcción
 
@@ -481,6 +490,12 @@ Inventario por invernadero (hecho):
 7. ~~Formulario de ingenieros: el selector muestra el stock del invernadero del lote.~~ (hecho)
 8. ~~Pantallas de administración: lista, detalle, alta, ingreso y ajuste por invernadero.~~ (hecho)
 9. ~~Seed de producción del inventario inicial desde el CSV (ver "Puesta en marcha"). Se ejecuta una vez, al salir a producción.~~ (hecho; falta ejecutarlo al salir a producción)
+
+Composición y categorías por producto:
+
+10. ~~Modelo: `ProductIngredient` (ingredientes con su concentración) y `ProductCategoryLink` (categorías del producto); el ingrediente deja de tener categoría. La migración pasa a cada producto su ingrediente, su concentración y la categoría que tenía su ingrediente. La ejecuta el usuario.~~ (hecho)
+11. ~~API, administración, selector del formulario, Costos (por categoría, sin tabla por ingrediente) y seed del inventario inicial con listas de ingredientes, concentraciones y categorías.~~ (hecho)
+12. ~~Unidad de la concentración (%, % p/p, % p/v, % v/v, g/L, g/kg, ml/L) con su equivalencia exacta. La migración deja las existentes como `%` sin base. La ejecuta el usuario.~~ (hecho)
 
 ### Mejoras para después
 
