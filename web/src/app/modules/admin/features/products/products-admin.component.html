@@ -74,21 +74,64 @@
   }
 
   <div class="mt-6 flex flex-wrap items-center gap-3">
+    <!-- Phones: one multi-select per filter. -->
+    <div class="grid w-full grid-cols-2 gap-2 sm:hidden">
+      <hlm-select-multiple
+        [value]="category()"
+        (valueChange)="category.set($any($event) ?? [])"
+        [itemToString]="categoryNames"
+      >
+        <hlm-select-trigger
+          buttonId="filter-categories"
+          class="w-full"
+          aria-label="Filtrar por categoría"
+        >
+          <hlm-select-value class="truncate" placeholder="Categorías" />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          @for (c of categories(); track c.id) {
+            @if (c.active) {
+              <hlm-select-item [value]="c.id">{{ c.name }}</hlm-select-item>
+            }
+          }
+        </hlm-select-content>
+      </hlm-select-multiple>
+      <hlm-select-multiple
+        [value]="greenhouse()"
+        (valueChange)="greenhouse.set($any($event) ?? [])"
+        [itemToString]="greenhouseNames"
+      >
+        <hlm-select-trigger
+          buttonId="filter-greenhouses"
+          class="w-full"
+          aria-label="Filtrar por invernadero"
+        >
+          <hlm-select-value class="truncate" placeholder="Invernaderos" />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          @for (g of greenhouses(); track g.id) {
+            <hlm-select-item [value]="g.id">{{ g.name }}</hlm-select-item>
+          }
+        </hlm-select-content>
+      </hlm-select-multiple>
+    </div>
+
+    <!-- Wider screens: toggles; several can be on at once. -->
     <div
       role="group"
       aria-label="Filtrar por categoría"
-      class="inline-flex rounded-lg bg-muted p-1"
+      class="hidden max-w-full flex-wrap rounded-lg bg-muted p-1 sm:inline-flex"
     >
       <button
         type="button"
-        class="rounded-md px-3 py-1 text-sm font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        class="shrink-0 rounded-md px-3 py-1 text-sm font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
         [class]="
-          !category()
+          !category().length
             ? 'bg-card text-foreground shadow-sm'
             : 'text-muted-foreground hover:text-foreground'
         "
-        [attr.aria-pressed]="!category()"
-        (click)="category.set('')"
+        [attr.aria-pressed]="!category().length"
+        (click)="category.set([])"
       >
         Todas
       </button>
@@ -96,14 +139,14 @@
         @if (c.active) {
           <button
             type="button"
-            class="rounded-md px-3 py-1 text-sm font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            class="shrink-0 rounded-md px-3 py-1 text-sm font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
             [class]="
-              category() === c.id
+              category().includes(c.id)
                 ? 'bg-card text-foreground shadow-sm'
                 : 'text-muted-foreground hover:text-foreground'
             "
-            [attr.aria-pressed]="category() === c.id"
-            (click)="category.set(c.id)"
+            [attr.aria-pressed]="category().includes(c.id)"
+            (click)="category.set(toggle(category(), c.id))"
           >
             {{ c.name }}
           </button>
@@ -113,32 +156,32 @@
     <div
       role="group"
       aria-label="Filtrar por invernadero"
-      class="inline-flex rounded-lg bg-muted p-1"
+      class="hidden max-w-full flex-wrap rounded-lg bg-muted p-1 sm:inline-flex"
     >
       <button
         type="button"
-        class="rounded-md px-3 py-1 text-sm font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        class="shrink-0 rounded-md px-3 py-1 text-sm font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
         [class]="
-          !greenhouse()
+          !greenhouse().length
             ? 'bg-card text-foreground shadow-sm'
             : 'text-muted-foreground hover:text-foreground'
         "
-        [attr.aria-pressed]="!greenhouse()"
-        (click)="greenhouse.set('')"
+        [attr.aria-pressed]="!greenhouse().length"
+        (click)="greenhouse.set([])"
       >
         Todos
       </button>
       @for (g of greenhouses(); track g.id) {
         <button
           type="button"
-          class="rounded-md px-3 py-1 text-sm font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          class="shrink-0 rounded-md px-3 py-1 text-sm font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           [class]="
-            greenhouse() === g.id
+            greenhouse().includes(g.id)
               ? 'bg-card text-foreground shadow-sm'
               : 'text-muted-foreground hover:text-foreground'
           "
-          [attr.aria-pressed]="greenhouse() === g.id"
-          (click)="greenhouse.set(g.id)"
+          [attr.aria-pressed]="greenhouse().includes(g.id)"
+          (click)="greenhouse.set(toggle(greenhouse(), g.id))"
         >
           {{ g.name }}
         </button>
@@ -159,7 +202,85 @@
     </hlm-input-group>
   </div>
 
-  <div hlmTableContainer class="mt-3 rounded-lg border bg-card">
+  <!-- Phones: one card per product, so nothing scrolls sideways. -->
+  <ul class="mt-3 divide-y rounded-lg border bg-card sm:hidden" aria-label="Productos">
+    @for (product of products(); track product.id) {
+      <li>
+        <a
+          [routerLink]="['/admin/products', product.id]"
+          class="flex items-start gap-3 px-4 py-3 text-sm hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+          [class.text-muted-foreground]="!product.active"
+        >
+          <div class="min-w-0 flex-1">
+            <p class="font-medium">
+              {{ product.name }}
+              @if (!product.active) {
+                <span hlmBadge variant="outline" class="ms-2">Inactivo</span>
+              }
+            </p>
+            @if (product.brand) {
+              <p class="text-xs text-muted-foreground">{{ product.brand }}</p>
+            }
+            <p class="mt-1">{{ composition(product.ingredients) }}</p>
+            <div class="mt-2 flex flex-wrap gap-1">
+              @for (c of product.categories; track c.id) {
+                <span hlmBadge variant="secondary">{{ c.name }}</span>
+              }
+            </div>
+            <dl class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+              @for (g of shownGreenhouses(); track g.id) {
+                @let s = stockIn(product, g.id);
+                @if (s && usesProduct(s)) {
+                  <div class="flex items-center gap-1">
+                    <dt class="text-muted-foreground">{{ g.name }}</dt>
+                    <dd
+                      class="tabular-nums"
+                      [class.text-destructive]="product.active && s.stock < 0"
+                    >
+                      {{ amount(product, s.stock) }}
+                      @if (product.active && stockAlert(s); as alert) {
+                        <span
+                          hlmBadge
+                          class="ms-1"
+                          [variant]="alert === 'OUT' ? 'destructive' : 'secondary'"
+                        >
+                          {{ alertLabels[alert] }}
+                        </span>
+                      }
+                    </dd>
+                  </div>
+                }
+              }
+              @if (isAdmin() && product.averageCost !== null) {
+                <div class="flex items-center gap-1">
+                  <dt class="text-muted-foreground">Costo promedio</dt>
+                  <dd class="tabular-nums">
+                    {{ money(product.averageCost) }} / {{ symbol(product) }}
+                  </dd>
+                </div>
+              }
+            </dl>
+          </div>
+          <ng-icon
+            name="lucideChevronRight"
+            size="16"
+            class="mt-0.5 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+        </a>
+      </li>
+    } @empty {
+      <li class="px-4 py-10 text-center text-sm text-muted-foreground">
+        @if (data.value()?.products?.length) {
+          Ningún producto coincide con el filtro.
+        } @else {
+          Aún no hay productos. Crea el primero con «Nuevo producto».
+        }
+      </li>
+    }
+  </ul>
+
+  <div hlmTableContainer class="mt-3 hidden rounded-lg border bg-card sm:block">
     <table hlmTable>
       <caption class="sr-only">
         Productos con su composición, categorías y stock por invernadero
@@ -272,7 +393,7 @@
   </div>
 
   <section class="mt-10 max-w-2xl" aria-labelledby="ingredients-title">
-    <div class="flex items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center justify-between gap-3">
       <h2 id="ingredients-title" class="text-lg font-semibold">Ingredientes activos</h2>
       <button hlmBtn variant="outline" size="sm" [appFormSheetTrigger]="newIngredient">
         <ng-icon name="lucidePlus" size="16" aria-hidden="true" />
@@ -290,24 +411,27 @@
     </div>
     <ul class="mt-3 divide-y rounded-lg border bg-card">
       @for (i of ingredients(); track i.id) {
-        <li class="flex items-center gap-3 px-4 py-2.5 text-sm">
-          <span class="flex-1" [class.text-muted-foreground]="!i.active">
-            {{ i.name }}
-            @if (!i.active) {
-              <span hlmBadge variant="outline" class="ms-2">Inactivo</span>
-            }
-          </span>
-          <span class="text-muted-foreground tabular-nums">
-            {{ i.productCount }} {{ i.productCount === 1 ? 'producto' : 'productos' }}
-          </span>
+        <li class="flex items-center gap-1 px-4 py-2.5 text-sm sm:gap-3">
+          <div class="min-w-0 flex-1">
+            <p [class.text-muted-foreground]="!i.active">
+              {{ i.name }}
+              @if (!i.active) {
+                <span hlmBadge variant="outline" class="ms-2">Inactivo</span>
+              }
+            </p>
+            <p class="text-xs text-muted-foreground tabular-nums">
+              {{ i.productCount }} {{ i.productCount === 1 ? 'producto' : 'productos' }}
+            </p>
+          </div>
           <button
             hlmBtn
             variant="ghost"
-            size="sm"
+            size="icon"
+            title="Editar"
             [appFormSheetTrigger]="editIngredient"
             [attr.aria-label]="'Editar el ingrediente ' + i.name"
           >
-            Editar
+            <ng-icon name="lucidePencil" aria-hidden="true" />
           </button>
           <app-form-sheet #editIngredient [title]="'Editar ' + i.name">
             <ng-template appFormSheetBody let-close>
@@ -322,14 +446,15 @@
             hlmBtn
             type="button"
             variant="ghost"
-            size="sm"
+            size="icon"
+            [title]="i.active ? 'Desactivar' : 'Reactivar'"
             [disabled]="busy() === i.id"
             [attr.aria-label]="
               (i.active ? 'Desactivar' : 'Reactivar') + ' el ingrediente ' + i.name
             "
             (click)="setIngredientActive(i, !i.active)"
           >
-            {{ i.active ? 'Desactivar' : 'Reactivar' }}
+            <ng-icon [name]="i.active ? 'lucideBan' : 'lucideRotateCcw'" aria-hidden="true" />
           </button>
         </li>
       } @empty {
@@ -344,27 +469,30 @@
     <h2 id="categories-title" class="text-lg font-semibold">Categorías</h2>
     <ul class="mt-3 divide-y rounded-lg border bg-card">
       @for (c of categories(); track c.id) {
-        <li class="flex items-center gap-3 px-4 py-2.5 text-sm">
-          <span class="flex-1" [class.text-muted-foreground]="!c.active">
-            {{ c.name }}
-            @if (!c.active) {
-              <span hlmBadge variant="outline" class="ms-2">Inactiva</span>
-            }
-          </span>
-          <span class="text-muted-foreground tabular-nums">
-            {{ c.productCount }}
-            {{ c.productCount === 1 ? 'producto' : 'productos' }}
-          </span>
+        <li class="flex items-center gap-1 px-4 py-2.5 text-sm sm:gap-3">
+          <div class="min-w-0 flex-1">
+            <p [class.text-muted-foreground]="!c.active">
+              {{ c.name }}
+              @if (!c.active) {
+                <span hlmBadge variant="outline" class="ms-2">Inactiva</span>
+              }
+            </p>
+            <p class="text-xs text-muted-foreground tabular-nums">
+              {{ c.productCount }}
+              {{ c.productCount === 1 ? 'producto' : 'productos' }}
+            </p>
+          </div>
           <button
             hlmBtn
             type="button"
             variant="ghost"
-            size="sm"
+            size="icon"
+            [title]="c.active ? 'Desactivar' : 'Reactivar'"
             [disabled]="busy() === c.id"
             [attr.aria-label]="(c.active ? 'Desactivar' : 'Reactivar') + ' la categoría ' + c.name"
             (click)="setCategoryActive(c, !c.active)"
           >
-            {{ c.active ? 'Desactivar' : 'Reactivar' }}
+            <ng-icon [name]="c.active ? 'lucideBan' : 'lucideRotateCcw'" aria-hidden="true" />
           </button>
         </li>
       }

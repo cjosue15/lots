@@ -3,8 +3,11 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
+  lucideBan,
   lucideChevronRight,
+  lucidePencil,
   lucidePlus,
+  lucideRotateCcw,
   lucideSearch,
   lucideTriangleAlert,
 } from '@ng-icons/lucide';
@@ -15,6 +18,7 @@ import { FormSheetImports } from '../../../../shared/ui/form-sheet.component';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
+import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { firstValueFrom } from 'rxjs';
@@ -53,12 +57,23 @@ import { showSaveError } from './show-save-error';
     HlmInputImports,
     HlmInputGroupImports,
     HlmLabelImports,
+    HlmSelectImports,
     HlmSkeletonImports,
     HlmTableImports,
     IngredientFormComponent,
     ProductFormComponent,
   ],
-  providers: [provideIcons({ lucideChevronRight, lucidePlus, lucideSearch, lucideTriangleAlert })],
+  providers: [
+    provideIcons({
+      lucideBan,
+      lucideChevronRight,
+      lucidePencil,
+      lucidePlus,
+      lucideRotateCcw,
+      lucideSearch,
+      lucideTriangleAlert,
+    }),
+  ],
   templateUrl: './products-admin.component.html',
 })
 export class ProductsAdminComponent {
@@ -69,10 +84,10 @@ export class ProductsAdminComponent {
 
   protected readonly data = rxResource({ stream: () => this.admin.getProducts() });
 
-  /** Category id, or '' for all. */
-  protected readonly category = signal('');
-  /** Greenhouse id, or '' for all: limits the stock columns and the alerts. */
-  protected readonly greenhouse = signal('');
+  /** Category ids; empty for all. A product shows if it has any of them. */
+  protected readonly category = signal<string[]>([]);
+  /** Greenhouse ids; empty for all: limits the stock columns and the alerts. */
+  protected readonly greenhouse = signal<string[]>([]);
   protected readonly search = signal('');
   protected readonly onlyAlerts = signal(false);
   protected readonly busy = signal<string | null>(null);
@@ -81,7 +96,7 @@ export class ProductsAdminComponent {
   protected readonly ingredients = computed(() => this.data.value()?.ingredients ?? []);
   protected readonly greenhouses = computed(() => this.data.value()?.greenhouses ?? []);
   protected readonly shownGreenhouses = computed(() =>
-    this.greenhouses().filter((g) => !this.greenhouse() || g.id === this.greenhouse()),
+    this.greenhouses().filter((g) => !this.greenhouse().length || this.greenhouse().includes(g.id)),
   );
 
   /** Alerts of a product in the greenhouses shown. */
@@ -108,7 +123,8 @@ export class ProductsAdminComponent {
     const term = normalize(this.search().trim());
     return (this.data.value()?.products ?? [])
       .filter((p) => {
-        if (this.category() && !p.categories.some((c) => c.id === this.category())) return false;
+        const wanted = this.category();
+        if (wanted.length && !p.categories.some((c) => wanted.includes(c.id))) return false;
         const text = normalize(
           [p.name, p.brand ?? '', ...p.ingredients.map((i) => i.name)].join(' '),
         );
@@ -131,6 +147,14 @@ export class ProductsAdminComponent {
   protected readonly alertLabels = ALERT_LABELS;
   protected readonly stockAlert = stockAlert;
   protected readonly usesProduct = usesProduct;
+  /** Adds the id, or removes it if already there. */
+  protected readonly toggle = (ids: string[], id: string) =>
+    ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
+  /** The select triggers get the whole list; each item, its own id. */
+  protected readonly categoryNames = (value: string | string[]) =>
+    namesOf(value, this.categories());
+  protected readonly greenhouseNames = (value: string | string[]) =>
+    namesOf(value, this.greenhouses());
   protected readonly stockIn = (product: AdminProduct, greenhouseId: string) =>
     product.greenhouses.find((s) => s.greenhouse.id === greenhouseId);
 
@@ -184,7 +208,7 @@ export class ProductsAdminComponent {
     );
     if (saved) {
       toast.success(`Categoría ${category.name} ${active ? 'reactivada' : 'desactivada'}`);
-      if (!active && this.category() === category.id) this.category.set('');
+      if (!active) this.category.update((ids) => ids.filter((id) => id !== category.id));
     }
   }
 
@@ -211,4 +235,11 @@ function normalize(text: string): string {
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
+}
+
+function namesOf(value: string | string[], list: { id: string; name: string }[]): string {
+  return (Array.isArray(value) ? value : [value])
+    .map((id) => list.find((item) => item.id === id)?.name ?? '')
+    .filter(Boolean)
+    .join(', ');
 }
