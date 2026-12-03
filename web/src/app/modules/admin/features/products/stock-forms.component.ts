@@ -375,7 +375,9 @@ export class StockAdjustFormComponent extends GreenhouseStockForm {
               </hlm-select-trigger>
               <hlm-select-content *hlmSelectPortal>
                 @for (s of destinations(); track s.greenhouse.id) {
-                  <hlm-select-item [value]="s.greenhouse.id">{{ s.greenhouse.name }}</hlm-select-item>
+                  <hlm-select-item [value]="s.greenhouse.id">{{
+                    s.greenhouse.name
+                  }}</hlm-select-item>
                 }
               </hlm-select-content>
             </hlm-select>

@@ -25,11 +25,37 @@ export const adminRoutes: Routes = [
       },
       {
         path: 'products',
-        title: 'Productos | Administración | Oro Verde',
         loadComponent: () =>
-          import('./features/products/products-admin.component').then(
-            (m) => m.ProductsAdminComponent,
+          import('./features/products/products-section.component').then(
+            (m) => m.ProductsSectionComponent,
           ),
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            title: 'Productos | Administración | Oro Verde',
+            loadComponent: () =>
+              import('./features/products/products-admin.component').then(
+                (m) => m.ProductsAdminComponent,
+              ),
+          },
+          {
+            path: 'ingredients',
+            title: 'Ingredientes activos | Administración | Oro Verde',
+            loadComponent: () =>
+              import('./features/products/ingredients-admin.component').then(
+                (m) => m.IngredientsAdminComponent,
+              ),
+          },
+          {
+            path: 'categories',
+            title: 'Categorías | Administración | Oro Verde',
+            loadComponent: () =>
+              import('./features/products/categories-admin.component').then(
+                (m) => m.CategoriesAdminComponent,
+              ),
+          },
+        ],
       },
       {
         path: 'products/:id',
