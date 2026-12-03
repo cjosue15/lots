@@ -31,6 +31,7 @@
       <ng-template appFormSheetBody let-close>
         <app-product-form
           [ingredients]="ingredients()"
+          [categories]="categories()"
           [greenhouses]="greenhouses()"
           (saved)="created($event, close)"
           (cancelled)="close()"
@@ -161,12 +162,13 @@
   <div hlmTableContainer class="mt-3 rounded-lg border bg-card">
     <table hlmTable>
       <caption class="sr-only">
-        Productos por ingrediente activo, con su stock por invernadero
+        Productos con su composición, categorías y stock por invernadero
       </caption>
       <thead hlmTHead>
         <tr hlmTr>
           <th hlmTh scope="col">Producto</th>
-          <th hlmTh scope="col" class="text-end">Concentración</th>
+          <th hlmTh scope="col">Composición</th>
+          <th hlmTh scope="col">Categorías</th>
           @for (g of shownGreenhouses(); track g.id) {
             <th hlmTh scope="col" class="text-end">
               <span class="sr-only">Stock en</span> {{ g.name }}
@@ -178,94 +180,83 @@
           <th hlmTh scope="col" class="w-10"><span class="sr-only">Abrir</span></th>
         </tr>
       </thead>
-      @for (group of groups(); track group.id) {
-        <tbody hlmTBody>
-          <tr hlmTr class="bg-muted/40 hover:bg-muted/40">
-            <th hlmTh scope="rowgroup" [attr.colspan]="columns()" class="h-9 text-foreground">
-              {{ group.name }}
-              <span class="font-normal text-muted-foreground">
-                · {{ group.category }} · {{ group.products.length }}
-                {{ group.products.length === 1 ? 'producto' : 'productos' }}
+      <tbody hlmTBody>
+        @for (product of products(); track product.id) {
+          <tr
+            hlmTr
+            class="cursor-pointer hover:bg-muted/50 has-[a:focus-visible]:bg-muted/50"
+            [class.text-muted-foreground]="!product.active"
+            (click)="openRow(product, $event)"
+          >
+            <td hlmTd class="font-medium">
+              <!-- The row's click handler opens the detail from any cell; the link is for keyboard and screen readers. -->
+              <a
+                [routerLink]="['/admin/products', product.id]"
+                class="underline-offset-2 hover:underline focus-visible:outline-none"
+              >
+                {{ product.name }}
+              </a>
+              @if (!product.active) {
+                <span hlmBadge variant="outline" class="ms-2">Inactivo</span>
+              }
+              @if (product.brand) {
+                <span class="block text-xs font-normal text-muted-foreground">
+                  {{ product.brand }}
+                </span>
+              }
+            </td>
+            <td hlmTd class="max-w-72 whitespace-normal">
+              {{ composition(product.ingredients) }}
+            </td>
+            <td hlmTd>
+              <span class="flex flex-wrap gap-1">
+                @for (c of product.categories; track c.id) {
+                  <span hlmBadge variant="secondary">{{ c.name }}</span>
+                }
               </span>
-            </th>
-          </tr>
-          @for (product of group.products; track product.id) {
-            <tr
-              hlmTr
-              class="cursor-pointer hover:bg-muted/50 has-[a:focus-visible]:bg-muted/50"
-              [class.text-muted-foreground]="!product.active"
-              (click)="openRow(product, $event)"
-            >
-              <td hlmTd class="font-medium">
-                <!-- The row's click handler opens the detail from any cell; the link is for keyboard and screen readers. -->
-                <a
-                  [routerLink]="['/admin/products', product.id]"
-                  class="underline-offset-2 hover:underline focus-visible:outline-none"
-                >
-                  {{ product.name }}
-                </a>
-                @if (!product.active) {
-                  <span hlmBadge variant="outline" class="ms-2">Inactivo</span>
-                }
-                @if (product.brand) {
-                  <span class="block text-xs font-normal text-muted-foreground">
-                    {{ product.brand }}
+            </td>
+            @for (g of shownGreenhouses(); track g.id) {
+              @let s = stockIn(product, g.id);
+              <td hlmTd class="text-end whitespace-nowrap tabular-nums">
+                @if (s && usesProduct(s)) {
+                  <span [class.text-destructive]="product.active && s.stock < 0">
+                    {{ amount(product, s.stock) }}
                   </span>
-                }
-              </td>
-              <td hlmTd class="text-end tabular-nums">
-                @if (product.concentration !== null) {
-                  {{ concentration(product.concentration) }}
+                  @if (product.active && stockAlert(s); as alert) {
+                    <span
+                      hlmBadge
+                      class="ms-2"
+                      [variant]="alert === 'OUT' ? 'destructive' : 'secondary'"
+                    >
+                      {{ alertLabels[alert] }}
+                    </span>
+                  }
                 } @else {
                   <span class="text-muted-foreground" aria-hidden="true">—</span>
-                  <span class="sr-only">Sin indicar</span>
+                  <span class="sr-only">No se usa</span>
                 }
               </td>
-              @for (g of shownGreenhouses(); track g.id) {
-                @let s = stockIn(product, g.id);
-                <td hlmTd class="text-end whitespace-nowrap tabular-nums">
-                  @if (s && usesProduct(s)) {
-                    <span [class.text-destructive]="product.active && s.stock < 0">
-                      {{ amount(product, s.stock) }}
-                    </span>
-                    @if (product.active && stockAlert(s); as alert) {
-                      <span
-                        hlmBadge
-                        class="ms-2"
-                        [variant]="alert === 'OUT' ? 'destructive' : 'secondary'"
-                      >
-                        {{ alertLabels[alert] }}
-                      </span>
-                    }
-                  } @else {
-                    <span class="text-muted-foreground" aria-hidden="true">—</span>
-                    <span class="sr-only">No se usa</span>
-                  }
-                </td>
-              }
-              @if (isAdmin()) {
-                <td hlmTd class="text-end tabular-nums">
-                  @if (product.averageCost !== null) {
-                    {{ money(product.averageCost)
-                    }}<span class="text-muted-foreground"> / {{ symbol(product) }}</span>
-                  } @else {
-                    —
-                  }
-                </td>
-              }
-              <td hlmTd class="text-end text-muted-foreground">
-                <ng-icon
-                  name="lucideChevronRight"
-                  size="16"
-                  class="align-middle"
-                  aria-hidden="true"
-                />
+            }
+            @if (isAdmin()) {
+              <td hlmTd class="text-end tabular-nums">
+                @if (product.averageCost !== null) {
+                  {{ money(product.averageCost)
+                  }}<span class="text-muted-foreground"> / {{ symbol(product) }}</span>
+                } @else {
+                  —
+                }
               </td>
-            </tr>
-          }
-        </tbody>
-      } @empty {
-        <tbody hlmTBody>
+            }
+            <td hlmTd class="text-end text-muted-foreground">
+              <ng-icon
+                name="lucideChevronRight"
+                size="16"
+                class="align-middle"
+                aria-hidden="true"
+              />
+            </td>
+          </tr>
+        } @empty {
           <tr hlmTr>
             <td hlmTd [attr.colspan]="columns()" class="py-10 text-center text-muted-foreground">
               @if (data.value()?.products?.length) {
@@ -275,8 +266,8 @@
               }
             </td>
           </tr>
-        </tbody>
-      }
+        }
+      </tbody>
     </table>
   </div>
 
@@ -290,14 +281,10 @@
       <app-form-sheet
         #newIngredient
         title="Nuevo ingrediente activo"
-        description="El que se pide en campo, por ejemplo «Magnesio». Sus productos se agrupan con él."
+        description="El que se pide en campo, por ejemplo «Magnesio». Un producto puede traer varios."
       >
         <ng-template appFormSheetBody let-close>
-          <app-ingredient-form
-            [categories]="categories()"
-            (saved)="ingredientsSaved($event, close)"
-            (cancelled)="close()"
-          />
+          <app-ingredient-form (saved)="ingredientsSaved($event, close)" (cancelled)="close()" />
         </ng-template>
       </app-form-sheet>
     </div>
@@ -306,7 +293,6 @@
         <li class="flex items-center gap-3 px-4 py-2.5 text-sm">
           <span class="flex-1" [class.text-muted-foreground]="!i.active">
             {{ i.name }}
-            <span class="text-muted-foreground">· {{ i.category.name }}</span>
             @if (!i.active) {
               <span hlmBadge variant="outline" class="ms-2">Inactivo</span>
             }
@@ -326,7 +312,6 @@
           <app-form-sheet #editIngredient [title]="'Editar ' + i.name">
             <ng-template appFormSheetBody let-close>
               <app-ingredient-form
-                [categories]="categories()"
                 [ingredient]="i"
                 (saved)="ingredientsSaved($event, close)"
                 (cancelled)="close()"
@@ -367,8 +352,8 @@
             }
           </span>
           <span class="text-muted-foreground tabular-nums">
-            {{ c.ingredientCount }}
-            {{ c.ingredientCount === 1 ? 'ingrediente' : 'ingredientes' }}
+            {{ c.productCount }}
+            {{ c.productCount === 1 ? 'producto' : 'productos' }}
           </span>
           <button
             hlmBtn

@@ -1,4 +1,5 @@
 import type { DoseUnit } from '../../lots/models/lot.model';
+import type { ConcentrationUnit, ProductIngredient } from '../../lots/models/product.model';
 
 /** OUT: zero or negative stock. LOW: below the minimum. */
 export type StockStatus = 'OK' | 'LOW' | 'OUT';
@@ -36,13 +37,11 @@ export interface AdminProduct {
   name: string;
   /** L, KG or G. */
   unit: DoseUnit;
-  /** Main active ingredient: products are grouped by it. */
-  ingredient: NamedRef;
-  /** Percent of the main ingredient. */
-  concentration: number | null;
+  /** Its composition, in order; at least one. */
+  ingredients: ProductIngredient[];
   brand: string | null;
-  /** The ingredient's. */
-  category: NamedRef;
+  /** By name; at least one. */
+  categories: NamedRef[];
   active: boolean;
   /** Per product unit, weighted by quantity, across all greenhouses. */
   averageCost: number | null;
@@ -54,22 +53,21 @@ export interface AdminCategory {
   id: string;
   name: string;
   active: boolean;
-  ingredientCount: number;
+  productCount: number;
 }
 
 export interface AdminIngredient {
   id: string;
   name: string;
   active: boolean;
-  category: NamedRef;
   productCount: number;
 }
 
 export interface AdminProducts {
   greenhouses: GreenhouseRef[];
-  /** By category, ingredient and name. */
+  /** By name. */
   products: AdminProduct[];
-  /** By category and name. */
+  /** By name. */
   ingredients: AdminIngredient[];
   categories: AdminCategory[];
 }
@@ -102,20 +100,28 @@ export interface MinStockInput {
   minStock: number;
 }
 
+export interface ProductIngredientInput {
+  ingredientId: string;
+  concentration: number | null;
+  /** Set whenever concentration is. */
+  concentrationUnit: ConcentrationUnit | null;
+}
+
 /** A new product has no stock: it comes in with its entries. */
 export interface CreateProductInput {
   name: string;
-  ingredientId: string;
-  concentration: number | null;
+  ingredients: ProductIngredientInput[];
+  categoryIds: string[];
   brand: string | null;
   unit: DoseUnit;
   minimums: MinStockInput[];
 }
 
+/** Ingredients and categories, when sent, replace the current ones. */
 export interface UpdateProductInput {
   name?: string;
-  ingredientId?: string;
-  concentration?: number | null;
+  ingredients?: ProductIngredientInput[];
+  categoryIds?: string[];
   brand?: string | null;
   minimums?: MinStockInput[];
   active?: boolean;
@@ -163,19 +169,29 @@ export function formatMoney(amount: number): string {
 export interface ProductCost {
   productId: string;
   name: string;
-  /** Its main active ingredient. */
-  ingredient: string;
-  concentration: number | null;
+  /** Its composition, in order. */
+  ingredients: {
+    name: string;
+    concentration: number | null;
+    concentrationUnit: ConcentrationUnit | null;
+  }[];
+  /** Its categories' names. */
+  categories: string[];
   unit: DoseUnit;
   /** Total used, in the product's unit. */
   quantity: number;
   cost: number;
 }
 
-/** What the products of one main ingredient cost together (no quantity: concentrations differ). */
-export interface IngredientCost {
-  ingredientId: string;
+/**
+ * What the products of one category cost together. A product in several
+ * categories counts whole in each, so these don't add up to the total.
+ */
+export interface CategoryCost {
+  categoryId: string;
   name: string;
+  /** Products of this category with some cost. */
+  products: number;
   cost: number;
 }
 
@@ -183,7 +199,6 @@ export interface IngredientCost {
 export interface CycleCost {
   total: number;
   products: ProductCost[];
-  ingredients: IngredientCost[];
 }
 
 export interface CycleCostRow {
@@ -204,5 +219,6 @@ export interface CostReport {
   total: number;
   cycles: CycleCostRow[];
   products: ProductCost[];
-  ingredients: IngredientCost[];
+  /** They overlap: see CategoryCost. */
+  categories: CategoryCost[];
 }

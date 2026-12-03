@@ -32,14 +32,15 @@ import {
 } from '../../models/product-admin.model';
 import { AuthService } from '../../../auth/services/auth.service';
 import { AdminService } from '../../services/admin.service';
-import { formatConcentration } from '../../../lots/models/product.model';
+import { compositionLabel } from '../../../lots/models/product.model';
 import { IngredientFormComponent } from './ingredient-form.component';
 import { ProductFormComponent } from './product-form.component';
 import { showSaveError } from './show-save-error';
 
 /**
- * Catalog grouped by main active ingredient, with stock and alerts per
- * greenhouse, plus ingredients and categories (PLAN §14). Desktop first.
+ * Catalog as a flat list with each product's composition and categories, its
+ * stock and alerts per greenhouse, plus ingredients and categories (PLAN §14).
+ * Desktop first.
  */
 @Component({
   selector: 'app-products-admin',
@@ -102,42 +103,31 @@ export class ProductsAdminComponent {
     };
   });
 
-  /** Filtered products, one group per main ingredient (the API sends them in order). */
-  protected readonly groups = computed(() => {
+  /** Filtered products, active first (the API sends them by name). */
+  protected readonly products = computed(() => {
     const term = normalize(this.search().trim());
-    const groups = new Map<
-      string,
-      { id: string; name: string; category: string; products: AdminProduct[] }
-    >();
-    for (const p of this.data.value()?.products ?? []) {
-      const text = normalize([p.name, p.ingredient.name, p.brand ?? ''].join(' '));
-      if (this.category() && p.category.id !== this.category()) continue;
-      if (term && !text.includes(term)) continue;
-      if (this.onlyAlerts() && !this.alertsOf(p).length) continue;
-      const group = groups.get(p.ingredient.id) ?? {
-        ...p.ingredient,
-        category: p.category.name,
-        products: [],
-      };
-      group.products.push(p);
-      groups.set(p.ingredient.id, group);
-    }
-    return [...groups.values()].map((group) => ({
-      ...group,
-      products: group.products.sort((a, b) => Number(b.active) - Number(a.active)),
-    }));
+    return (this.data.value()?.products ?? [])
+      .filter((p) => {
+        if (this.category() && !p.categories.some((c) => c.id === this.category())) return false;
+        const text = normalize(
+          [p.name, p.brand ?? '', ...p.ingredients.map((i) => i.name)].join(' '),
+        );
+        if (term && !text.includes(term)) return false;
+        return !this.onlyAlerts() || this.alertsOf(p).length > 0;
+      })
+      .sort((a, b) => Number(b.active) - Number(a.active));
   });
 
-  /** Product, concentration, greenhouses, cost (admin) and the chevron. */
+  /** Product, composition, categories, greenhouses, cost (admin) and the chevron. */
   protected readonly columns = computed(
-    () => (this.isAdmin() ? 4 : 3) + this.shownGreenhouses().length,
+    () => (this.isAdmin() ? 5 : 4) + this.shownGreenhouses().length,
   );
 
   protected readonly amount = (product: AdminProduct, value: number) =>
     formatAmount(value, product.unit);
   protected readonly symbol = (product: AdminProduct) => DOSE_SYMBOLS[product.unit];
   protected readonly money = formatMoney;
-  protected readonly concentration = formatConcentration;
+  protected readonly composition = compositionLabel;
   protected readonly alertLabels = ALERT_LABELS;
   protected readonly stockAlert = stockAlert;
   protected readonly usesProduct = usesProduct;

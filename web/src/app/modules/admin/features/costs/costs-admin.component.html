@@ -100,28 +100,30 @@
       </div>
     </section>
 
-    <section class="mt-8 max-w-2xl" aria-labelledby="costs-ingredients-title">
-      <h2 id="costs-ingredients-title" class="text-lg font-semibold">Por ingrediente activo</h2>
+    <section class="mt-8 max-w-2xl" aria-labelledby="costs-categories-title">
+      <h2 id="costs-categories-title" class="text-lg font-semibold">Por categoría</h2>
       <p class="mt-1 text-sm text-muted-foreground">
-        Suma todos los productos de cada ingrediente principal. No muestra cantidad porque sus
-        concentraciones son distintas.
+        Un producto con varias categorías aparece completo en cada una, así que estas filas no suman
+        el gasto total.
       </p>
       <div hlmTableContainer class="mt-3 rounded-lg border bg-card">
         <table hlmTable>
           <caption class="sr-only">
-            Costo de las aplicaciones por ingrediente activo
+            Costo de las aplicaciones por categoría
           </caption>
           <thead hlmTHead>
             <tr hlmTr>
-              <th hlmTh scope="col">Ingrediente activo</th>
+              <th hlmTh scope="col">Categoría</th>
+              <th hlmTh scope="col" class="text-end">Productos</th>
               <th hlmTh scope="col" class="text-end">Costo</th>
             </tr>
           </thead>
           <tbody hlmTBody>
-            @for (i of r.ingredients; track i.ingredientId) {
+            @for (c of r.categories; track c.categoryId) {
               <tr hlmTr>
-                <td hlmTd>{{ i.name }}</td>
-                <td hlmTd class="text-end font-medium tabular-nums">{{ money(i.cost) }}</td>
+                <td hlmTd>{{ c.name }}</td>
+                <td hlmTd class="text-end tabular-nums">{{ c.products }}</td>
+                <td hlmTd class="text-end font-medium tabular-nums">{{ money(c.cost) }}</td>
               </tr>
             }
           </tbody>
@@ -129,7 +131,7 @@
       </div>
     </section>
 
-    <section class="mt-8 max-w-2xl" aria-labelledby="costs-products-title">
+    <section class="mt-8" aria-labelledby="costs-products-title">
       <h2 id="costs-products-title" class="text-lg font-semibold">Por producto</h2>
       <div hlmTableContainer class="mt-3 rounded-lg border bg-card">
         <table hlmTable>
@@ -139,6 +141,8 @@
           <thead hlmTHead>
             <tr hlmTr>
               <th hlmTh scope="col">Producto</th>
+              <th hlmTh scope="col">Composición</th>
+              <th hlmTh scope="col">Categorías</th>
               <th hlmTh scope="col" class="text-end">Cantidad usada</th>
               <th hlmTh scope="col" class="text-end">Costo</th>
             </tr>
@@ -153,13 +157,22 @@
                   >
                     {{ p.name }}
                   </a>
-                  <span class="block text-xs text-muted-foreground">{{ ingredientOf(p) }}</span>
                 </td>
+                <td hlmTd class="max-w-72 whitespace-normal text-muted-foreground">
+                  {{ composition(p.ingredients) }}
+                </td>
+                <td hlmTd class="text-muted-foreground">{{ p.categories.join(', ') }}</td>
                 <td hlmTd class="text-end tabular-nums">{{ amount(p.quantity, p.unit) }}</td>
                 <td hlmTd class="text-end font-medium tabular-nums">{{ money(p.cost) }}</td>
               </tr>
             }
           </tbody>
+          <tfoot hlmTFoot>
+            <tr hlmTr>
+              <th hlmTh scope="row" colspan="4" class="text-foreground">Total</th>
+              <td hlmTd class="text-end tabular-nums">{{ money(r.total) }}</td>
+            </tr>
+          </tfoot>
         </table>
       </div>
     </section>

@@ -19,7 +19,7 @@ import { map, startWith, switchMap } from 'rxjs';
 import type { ProductInput } from '../models/action.model';
 import { APPLICATION_METHODS, DOSE_UNITS, formatAmount, unitsLike } from '../models/details';
 import type { ApplicationMethod, ApplicationProduct, DoseUnit } from '../models/lot.model';
-import { type CatalogProduct, formatConcentration, ingredientLabel } from '../models/product.model';
+import { type CatalogProduct, compositionLabel } from '../models/product.model';
 
 export type ProductForm = FormGroup<{
   productId: FormControl<string>;
@@ -108,37 +108,32 @@ export function readProduct(group: ProductForm): ProductInput | null {
             />
             <hlm-combobox-content *hlmComboboxPortal>
               <hlm-combobox-empty>Ningún producto coincide.</hlm-combobox-empty>
-              <div hlmComboboxList aria-label="Productos por ingrediente activo">
-                @for (ingredient of ingredients(); track ingredient.id) {
-                  <div hlmComboboxGroup>
-                    <div hlmComboboxLabel>
-                      {{ ingredient.name }}
-                      <span class="font-normal">· {{ ingredient.category }}</span>
-                    </div>
-                    @for (product of ingredient.products; track product.id) {
-                      <hlm-combobox-item [value]="product.id">
-                        <span class="min-w-0 truncate">
-                          {{ product.name }}
-                          @if (variant(product); as text) {
-                            <span class="text-muted-foreground">· {{ text }}</span>
-                          }
-                        </span>
-                        <span
-                          class="ms-auto shrink-0 text-xs tabular-nums"
-                          [class]="product.stock > 0 ? 'text-muted-foreground' : 'text-destructive'"
-                        >
-                          {{ product.stock > 0 ? stockLabel(product) : 'Sin stock' }}
-                        </span>
-                      </hlm-combobox-item>
-                    }
-                  </div>
+              <div hlmComboboxList aria-label="Productos del catálogo">
+                @for (product of products(); track product.id) {
+                  <hlm-combobox-item [value]="product.id">
+                    <span class="min-w-0">
+                      <span class="block truncate">{{ product.name }}</span>
+                      <span class="block truncate text-xs text-muted-foreground">
+                        {{ composition(product) }}
+                      </span>
+                    </span>
+                    <span
+                      class="ms-auto shrink-0 text-xs tabular-nums"
+                      [class]="product.stock > 0 ? 'text-muted-foreground' : 'text-destructive'"
+                    >
+                      {{ product.stock > 0 ? stockLabel(product) : 'Sin stock' }}
+                    </span>
+                  </hlm-combobox-item>
                 }
               </div>
             </hlm-combobox-content>
           </hlm-combobox>
           @if (selected(); as product) {
             <p hlmFieldDescription>
-              Ingrediente activo: {{ ingredientOf(product) }}
+              {{
+                product.ingredients.length === 1 ? 'Ingrediente activo' : 'Ingredientes activos'
+              }}:
+              {{ composition(product) }}
               @if (product.brand) {
                 · {{ product.brand }}
               }
@@ -206,7 +201,7 @@ export class ProductFieldsComponent {
   readonly group = input.required<ProductForm>();
   /** Position in the list, from 0. */
   readonly index = input.required<number>();
-  /** Active catalog products, sorted by category, main ingredient and name. */
+  /** Active catalog products, by name. */
   readonly products = input.required<CatalogProduct[]>();
   /** Name of the lot's greenhouse: the stock shown is the one there. */
   readonly greenhouse = input.required<string>();
@@ -233,46 +228,29 @@ export class ProductFieldsComponent {
 
   protected readonly selected = computed(() => this.byId().get(this.productId()));
 
-  /** The field asks for the main ingredient; the engineer picks which product of it was used. */
-  protected readonly ingredients = computed(() => {
-    const groups = new Map<
-      string,
-      { id: string; name: string; category: string; products: CatalogProduct[] }
-    >();
-    for (const product of this.products()) {
-      const group = groups.get(product.ingredient.id) ?? {
-        ...product.ingredient,
-        category: product.category.name,
-        products: [],
-      };
-      group.products.push(product);
-      groups.set(product.ingredient.id, group);
-    }
-    return [...groups.values()];
-  });
-
   /** Only units of the product's kind; volume until a product is picked. */
   protected readonly units = computed(() => unitsLike(this.selected()?.unit ?? 'ML'));
 
   protected readonly methods = Object.entries(APPLICATION_METHODS);
   protected readonly productName = (id: string) => this.byId().get(id)?.name ?? '';
-  /** Search by commercial name, ingredient or brand. */
+  /** Search by commercial name, any of its ingredients, brand or category. */
   protected readonly matches = (id: string, query: string, collator: Intl.Collator) =>
     comboboxContainsFilter(id, query, collator, (value: string) => {
       const product = this.byId().get(value);
       return product
-        ? [product.name, product.ingredient.name, product.brand].filter(Boolean).join(' ')
+        ? [
+            product.name,
+            ...product.ingredients.map((i) => i.name),
+            product.brand,
+            ...product.categories.map((c) => c.name),
+          ]
+            .filter(Boolean)
+            .join(' ')
         : '';
     });
-  protected readonly ingredientOf = ingredientLabel;
-  /** "50 % · Agrovet" */
-  protected readonly variant = (product: CatalogProduct) =>
-    [
-      product.concentration === null ? null : formatConcentration(product.concentration),
-      product.brand,
-    ]
-      .filter(Boolean)
-      .join(' · ');
+  /** "Nitrógeno 11 % · Fósforo 8 %" */
+  protected readonly composition = (product: CatalogProduct) =>
+    compositionLabel(product.ingredients);
   protected readonly unitLabel = (value: string) => DOSE_UNITS[value as DoseUnit] ?? '';
   protected readonly methodLabel = (value: string) =>
     APPLICATION_METHODS[value as ApplicationMethod] ?? '';

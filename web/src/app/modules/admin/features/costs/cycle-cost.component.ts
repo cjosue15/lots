@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { formatAmount } from '../../../lots/models/details';
-import { ingredientLabel } from '../../../lots/models/product.model';
+import { compositionLabel } from '../../../lots/models/product.model';
 import { formatMoney } from '../../models/product-admin.model';
 import { AdminService } from '../../services/admin.service';
 
@@ -38,7 +38,9 @@ import { AdminService } from '../../services/admin.service';
                   class="min-w-0 flex-1 truncate rounded-sm underline-offset-2 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                 >
                   {{ p.name }}
-                  <span class="text-xs text-muted-foreground">· {{ ingredientOf(p) }}</span>
+                  <span class="text-xs text-muted-foreground"
+                    >· {{ composition(p.ingredients) }}</span
+                  >
                 </a>
                 <span class="text-muted-foreground tabular-nums">{{
                   amount(p.quantity, p.unit)
@@ -68,5 +70,5 @@ export class CycleCostComponent {
 
   protected readonly money = formatMoney;
   protected readonly amount = formatAmount;
-  protected readonly ingredientOf = ingredientLabel;
+  protected readonly composition = compositionLabel;
 }

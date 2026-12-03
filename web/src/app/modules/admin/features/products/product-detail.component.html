@@ -91,6 +91,7 @@
         <ng-template appFormSheetBody let-close>
           <app-product-form
             [ingredients]="ingredients()"
+            [categories]="categories()"
             [greenhouses]="greenhouses()"
             [product]="p"
             (saved)="updated($event, close)"

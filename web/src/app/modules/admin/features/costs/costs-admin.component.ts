@@ -9,11 +9,11 @@ import { HlmTableImports } from '@spartan-ng/helm/table';
 import { formatDay, todayInPeru } from '../../../../shared/peru-date';
 import { DateFieldComponent } from '../../../../shared/ui/date-field.component';
 import { formatAmount } from '../../../lots/models/details';
-import { ingredientLabel } from '../../../lots/models/product.model';
+import { compositionLabel } from '../../../lots/models/product.model';
 import { formatMoney } from '../../models/product-admin.model';
 import { AdminService } from '../../services/admin.service';
 
-/** What applications cost per cycle and per product, in a date range (PLAN §14). */
+/** What applications cost per cycle, per category and per product, in a date range (PLAN §14). */
 @Component({
   selector: 'app-costs-admin',
   imports: [
@@ -45,7 +45,7 @@ export class CostsAdminComponent {
   protected readonly money = formatMoney;
   protected readonly day = formatDay;
   protected readonly amount = formatAmount;
-  protected readonly ingredientOf = ingredientLabel;
+  protected readonly composition = compositionLabel;
 
   /** "Desde el 1 nov 2026", "Hasta…", "Del… al…" or "Desde el inicio". */
   protected rangeLabel(): string {

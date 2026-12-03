@@ -100,13 +100,13 @@ export class AdminService {
     return this.http.delete<ProductDetail>(`${this.api}/products/${id}/transfers/${transferId}`);
   }
 
-  createIngredient(body: { name: string; categoryId: string }): Observable<AdminProducts> {
+  createIngredient(body: { name: string }): Observable<AdminProducts> {
     return this.http.post<AdminProducts>(`${this.api}/active-ingredients`, body);
   }
 
   updateIngredient(
     id: string,
-    body: { name?: string; categoryId?: string; active?: boolean },
+    body: { name?: string; active?: boolean },
   ): Observable<AdminProducts> {
     return this.http.patch<AdminProducts>(`${this.api}/active-ingredients/${id}`, body);
   }
