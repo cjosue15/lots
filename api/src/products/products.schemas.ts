@@ -1,5 +1,10 @@
 import { z } from 'zod';
 import { daySchema, optionalText } from '../common/schemas.js';
+import {
+  CONCENTRATION_MAX,
+  CONCENTRATION_SYMBOLS,
+  CONCENTRATION_UNITS,
+} from './concentration.js';
 import { STOCK_UNITS } from './units.js';
 
 /** Cost report range (both days optional, inclusive). */
@@ -47,26 +52,74 @@ export const updateCategorySchema = z.object({
 });
 export type UpdateCategory = z.infer<typeof updateCategorySchema>;
 
-/** Its products take its category. */
-export const createIngredientSchema = z.object({
-  name: name(80),
-  categoryId: z.uuid('Elige una categoría'),
-});
+export const createIngredientSchema = z.object({ name: name(80) });
 export type CreateIngredient = z.infer<typeof createIngredientSchema>;
 
 export const updateIngredientSchema = z.object({
   name: name(80).optional(),
-  categoryId: z.uuid('Elige una categoría').optional(),
   active: z.boolean().optional(),
 });
 export type UpdateIngredient = z.infer<typeof updateIngredientSchema>;
 
-/** Percent of the main ingredient; null clears it. */
-const concentration = z
-  .number('Escribe la concentración')
-  .positive('La concentración debe ser mayor que 0')
-  .max(100, 'La concentración va hasta 100 %')
-  .nullable();
+/**
+ * One ingredient with its concentration as written on the label, in its
+ * unit; both null when not recorded. The ceiling depends on the unit.
+ */
+const ingredientRow = z
+  .object({
+    ingredientId: z.uuid('Elige el ingrediente activo'),
+    concentration: z
+      .number('Escribe la concentración')
+      .positive('La concentración debe ser mayor que 0')
+      .nullable()
+      .default(null),
+    concentrationUnit: z
+      .enum(CONCENTRATION_UNITS, 'Elige la unidad de la concentración')
+      .nullable()
+      .default(null),
+  })
+  .transform((row) =>
+    row.concentration === null ? { ...row, concentrationUnit: null } : row,
+  )
+  .superRefine((row, ctx) => {
+    if (row.concentration === null) return;
+    if (row.concentrationUnit === null) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Elige la unidad de la concentración',
+        path: ['concentrationUnit'],
+      });
+      return;
+    }
+    const max = CONCENTRATION_MAX[row.concentrationUnit];
+    if (row.concentration > max) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `La concentración en ${CONCENTRATION_SYMBOLS[row.concentrationUnit]} va hasta ${max}`,
+        path: ['concentration'],
+      });
+    }
+  });
+
+/** The product's composition, in order: at least one, each ingredient once. */
+const ingredientsSchema = z
+  .array(ingredientRow)
+  .min(1, 'Elige al menos un ingrediente activo')
+  .max(20)
+  .refine(
+    (rows) => new Set(rows.map((row) => row.ingredientId)).size === rows.length,
+    'Cada ingrediente activo va una sola vez',
+  );
+
+/** At least one, each once. */
+const categoryIdsSchema = z
+  .array(z.uuid('Elige una categoría'))
+  .min(1, 'Elige al menos una categoría')
+  .max(20)
+  .refine(
+    (ids) => new Set(ids).size === ids.length,
+    'Cada categoría va una sola vez',
+  );
 /** Empty clears it. */
 const brand = z
   .string()
@@ -78,19 +131,22 @@ const brand = z
 /** A product starts with no stock: it comes in with its entries (PLAN §14). */
 export const createProductSchema = z.object({
   name: name(120),
-  ingredientId: z.uuid('Elige el ingrediente activo'),
-  concentration: concentration.default(null),
+  ingredients: ingredientsSchema,
+  categoryIds: categoryIdsSchema,
   brand: brand.default(null),
   unit: z.enum(STOCK_UNITS, 'Elige la unidad'),
   minimums: minimumsSchema.default([]),
 });
 export type CreateProduct = z.infer<typeof createProductSchema>;
 
-/** The unit is fixed once created: the ledger is written in it. */
+/**
+ * The unit is fixed once created: the ledger is written in it. Ingredients
+ * and categories, when sent, replace the current ones.
+ */
 export const updateProductSchema = z.object({
   name: name(120).optional(),
-  ingredientId: z.uuid('Elige el ingrediente activo').optional(),
-  concentration: concentration.optional(),
+  ingredients: ingredientsSchema.optional(),
+  categoryIds: categoryIdsSchema.optional(),
   brand: brand.optional(),
   minimums: minimumsSchema.optional(),
   active: z.boolean().optional(),

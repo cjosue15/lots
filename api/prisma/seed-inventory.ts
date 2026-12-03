@@ -72,15 +72,14 @@ async function main(): Promise<void> {
       }),
       prisma.greenhouse.findMany({ select: { id: true, name: true } }),
       prisma.productCategory.findMany({ select: { id: true, name: true } }),
-      prisma.activeIngredient.findMany({
-        select: { id: true, name: true, category: { select: { name: true } } },
-      }),
+      prisma.activeIngredient.findMany({ select: { id: true, name: true } }),
       prisma.product.findMany({
         select: {
           id: true,
           name: true,
           unit: true,
-          ingredient: { select: { name: true } },
+          ingredients: { select: { ingredient: { select: { name: true } } } },
+          categories: { select: { category: { select: { name: true } } } },
         },
       }),
     ]);
@@ -98,18 +97,16 @@ async function main(): Promise<void> {
   const dbErrors = checkInventory(rows, {
     greenhouses: greenhouses.map((g) => g.name),
     categories: categories.map((c) => c.name),
-    ingredients: ingredients.map((i) => ({
-      name: i.name,
-      category: i.category.name,
-    })),
+    ingredients: ingredients.map((i) => i.name),
     products: products
       .filter((p): p is typeof p & { unit: StockUnit } =>
         (STOCK_UNITS as readonly string[]).includes(p.unit),
       )
       .map((p) => ({
         name: p.name,
-        ingredient: p.ingredient.name,
         unit: p.unit,
+        ingredients: p.ingredients.map((i) => i.ingredient.name),
+        categories: p.categories.map((c) => c.category.name),
       })),
   });
   const errors = byLine([...(parsed.ok ? [] : parsed.errors), ...dbErrors]);
@@ -132,34 +129,46 @@ async function main(): Promise<void> {
         throw new Abort(['Otro proceso ya cargó el inventario inicial']);
       }
       for (const row of rows) {
-        let ingredientId = ingredientIds.get(row.ingredient);
-        if (!ingredientId) {
-          let categoryId = categoryIds.get(row.category);
-          if (!categoryId) {
-            categoryId = (
-              await tx.productCategory.create({ data: { name: row.category } })
-            ).id;
-            categoryIds.set(row.category, categoryId);
-            created.categories++;
-          }
-          ingredientId = (
-            await tx.activeIngredient.create({
-              data: { name: row.ingredient, categoryId },
-            })
-          ).id;
-          ingredientIds.set(row.ingredient, ingredientId);
-          created.ingredients++;
-        }
         let productId = productIds.get(row.product);
         if (!productId) {
+          const composition = [];
+          for (const [order, ingredient] of row.ingredients.entries()) {
+            let ingredientId = ingredientIds.get(ingredient.name);
+            if (!ingredientId) {
+              ingredientId = (
+                await tx.activeIngredient.create({
+                  data: { name: ingredient.name },
+                })
+              ).id;
+              ingredientIds.set(ingredient.name, ingredientId);
+              created.ingredients++;
+            }
+            composition.push({
+              ingredientId,
+              concentration: ingredient.concentration,
+              concentrationUnit: ingredient.concentrationUnit,
+              order,
+            });
+          }
+          const categoryLinks = [];
+          for (const name of row.categories) {
+            let categoryId = categoryIds.get(name);
+            if (!categoryId) {
+              categoryId = (await tx.productCategory.create({ data: { name } }))
+                .id;
+              categoryIds.set(name, categoryId);
+              created.categories++;
+            }
+            categoryLinks.push({ categoryId });
+          }
           productId = (
             await tx.product.create({
               data: {
                 name: row.product,
-                ingredientId,
-                concentration: row.concentration,
                 brand: row.brand,
                 unit: row.unit,
+                ingredients: { create: composition },
+                categories: { create: categoryLinks },
               },
             })
           ).id;

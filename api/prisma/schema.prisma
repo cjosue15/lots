@@ -44,6 +44,19 @@ enum StockMovementType {
   TRANSFER
 }
 
+/// How an ingredient's concentration is written on the label (PLAN §14).
+/// PERCENT is a plain "%" with no basis; the others say it. g/L ↔ % p/v,
+/// g/kg ↔ % p/p and ml/L ↔ % v/v are exact equivalents.
+enum ConcentrationUnit {
+  PERCENT
+  PERCENT_WW
+  PERCENT_WV
+  PERCENT_VV
+  G_L
+  G_KG
+  ML_L
+}
+
 /// How a product was applied: through the irrigation system or sprayed.
 enum ApplicationMethod {
   SYSTEM
@@ -166,47 +179,74 @@ model ActionLogProduct {
   @@index([productId])
 }
 
+/// Químico, Fertilizante, Foliar… A product can be in several.
 model ProductCategory {
   id     String  @id @default(uuid())
   name   String  @unique
   active Boolean @default(true)
 
-  ingredients ActiveIngredient[]
+  products ProductCategoryLink[]
 }
 
-/// What the field asks for ("Magnesio"). Products are grouped by their main
-/// one; the category belongs to it, so all its products share it.
+/// What the field asks for ("Magnesio"). A product carries one or more, each
+/// with its own concentration (ProductIngredient).
 model ActiveIngredient {
-  id         String  @id @default(uuid())
-  name       String  @unique
-  categoryId String
-  active     Boolean @default(true)
+  id     String  @id @default(uuid())
+  name   String  @unique
+  active Boolean @default(true)
 
-  category ProductCategory @relation(fields: [categoryId], references: [id])
-  products Product[]
+  products ProductIngredient[]
 }
 
 /// Stock is never stored: it is the sum of the product's movements in each
 /// greenhouse (PLAN §14). The catalog is shared by all greenhouses.
 model Product {
-  id            String   @id @default(uuid())
+  id        String   @id @default(uuid())
   /// Commercial name ("SunOff").
-  name          String   @unique
-  /// Its main active ingredient: the one it is grouped and asked for by.
-  ingredientId  String
-  /// Percent of the main ingredient (0–100]; null when not recorded.
-  concentration Float?
+  name      String   @unique
   /// Brand or maker.
-  brand         String?
+  brand     String?
   /// L, KG or G. Fixed once created.
-  unit          DoseUnit
-  active        Boolean  @default(true)
-  createdAt     DateTime @default(now())
+  unit      DoseUnit
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
 
-  ingredient   ActiveIngredient    @relation(fields: [ingredientId], references: [id])
+  /// Its composition, at least one.
+  ingredients  ProductIngredient[]
+  /// At least one.
+  categories   ProductCategoryLink[]
   movements    StockMovement[]
   applications ActionLogProduct[]
   minimums     ProductGreenhouse[]
+}
+
+/// One active ingredient of a product ("Nitrógeno 11 %"), in the order entered.
+model ProductIngredient {
+  productId     String
+  ingredientId  String
+  /// As written on the label, in `concentrationUnit`; null when not recorded.
+  concentration     Float?
+  /// Set whenever concentration is.
+  concentrationUnit ConcentrationUnit?
+  order             Int
+
+  product    Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
+  ingredient ActiveIngredient @relation(fields: [ingredientId], references: [id])
+
+  @@id([productId, ingredientId])
+  @@index([ingredientId])
+}
+
+/// A product in one of its categories.
+model ProductCategoryLink {
+  productId  String
+  categoryId String
+
+  product  Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  category ProductCategory @relation(fields: [categoryId], references: [id])
+
+  @@id([productId, categoryId])
+  @@index([categoryId])
 }
 
 /// A product's minimum stock in one greenhouse; no row means 0.

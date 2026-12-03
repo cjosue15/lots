@@ -113,7 +113,7 @@ const GENERAL_ACTIONS: ActionSeed[] = [
 ];
 
 /** Initial product categories (PLAN §14); the admin can add more. */
-const PRODUCT_CATEGORIES = ['Químico', 'Fertilizante'];
+const PRODUCT_CATEGORIES = ['Fertilizante'];
 
 /**
  * Creates the action if it does not exist yet (phaseId can be null, so no

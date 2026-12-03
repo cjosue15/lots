@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import {
+  type ConcentrationUnit,
   type DoseUnit,
   Prisma,
   StockMovementType,
@@ -12,9 +13,14 @@ import { round } from './units.js';
 export interface ProductCost {
   productId: string;
   name: string;
-  /** Its main active ingredient. */
-  ingredient: string;
-  concentration: number | null;
+  /** Its composition, in order. */
+  ingredients: {
+    name: string;
+    concentration: number | null;
+    concentrationUnit: ConcentrationUnit | null;
+  }[];
+  /** Its categories' names. */
+  categories: string[];
   unit: DoseUnit;
   /** Total used, in the product's unit. */
   quantity: number;
@@ -22,12 +28,15 @@ export interface ProductCost {
 }
 
 /**
- * What the products of one main ingredient cost together. No quantity: their
- * concentrations and units differ, so it does not add up.
+ * What the products of one category cost together. A product in several
+ * categories counts whole in each, so these don't add up to the total. No
+ * quantity: units and concentrations differ.
  */
-export interface IngredientCost {
-  ingredientId: string;
+export interface CategoryCost {
+  categoryId: string;
   name: string;
+  /** Products of this category with some cost in the range. */
+  products: number;
   cost: number;
 }
 
@@ -35,8 +44,6 @@ export interface CycleCost {
   total: number;
   /** Most expensive first. */
   products: ProductCost[];
-  /** Most expensive first. */
-  ingredients: IngredientCost[];
 }
 
 export interface CycleCostRow {
@@ -58,8 +65,8 @@ export interface CostReport {
   cycles: CycleCostRow[];
   /** Most expensive first. */
   products: ProductCost[];
-  /** Most expensive first. */
-  ingredients: IngredientCost[];
+  /** Most expensive first; they overlap (see CategoryCost). */
+  categories: CategoryCost[];
 }
 
 const applicationSelect = {
@@ -70,8 +77,18 @@ const applicationSelect = {
     select: {
       name: true,
       unit: true,
-      concentration: true,
-      ingredient: { select: { id: true, name: true } },
+      ingredients: {
+        orderBy: { order: 'asc' },
+        select: {
+          concentration: true,
+          concentrationUnit: true,
+          ingredient: { select: { name: true } },
+        },
+      },
+      categories: {
+        orderBy: { category: { name: 'asc' } },
+        select: { category: { select: { id: true, name: true } } },
+      },
     },
   },
   actionLogProduct: {
@@ -123,11 +140,7 @@ export class CostsService {
       actionLogProduct: { actionLog: { cycleId } },
     });
     const products = byProduct(priced);
-    return {
-      total: sum(products.map((p) => p.cost)),
-      products,
-      ingredients: byIngredient(priced),
-    };
+    return { total: sum(products.map((p) => p.cost)), products };
   }
 
   /** Applications dated between `from` and `to` (both optional, inclusive). */
@@ -177,7 +190,7 @@ export class CostsService {
       total: sum(products.map((p) => p.cost)),
       cycles: rows,
       products,
-      ingredients: byIngredient(priced),
+      categories: byCategory(priced),
     };
   }
 
@@ -236,8 +249,12 @@ function byProduct(
     const product = products.get(row.productId) ?? {
       productId: row.productId,
       name: row.product.name,
-      ingredient: row.product.ingredient.name,
-      concentration: row.product.concentration,
+      ingredients: row.product.ingredients.map((i) => ({
+        name: i.ingredient.name,
+        concentration: i.concentration,
+        concentrationUnit: i.concentrationUnit,
+      })),
+      categories: row.product.categories.map((c) => c.category.name),
       unit: row.product.unit,
       quantity: 0,
       cost: 0,
@@ -249,21 +266,32 @@ function byProduct(
   return [...products.values()].sort((a, b) => b.cost - a.cost);
 }
 
-function byIngredient(
+/** Each product counts whole in every one of its categories. */
+function byCategory(
   priced: { row: ApplicationRow; cost: number }[],
-): IngredientCost[] {
-  const ingredients = new Map<string, IngredientCost>();
+): CategoryCost[] {
+  const categories = new Map<
+    string,
+    CategoryCost & { productIds: Set<string> }
+  >();
   for (const { row, cost } of priced) {
-    const { id, name } = row.product.ingredient;
-    const ingredient = ingredients.get(id) ?? {
-      ingredientId: id,
-      name,
-      cost: 0,
-    };
-    ingredient.cost = round(ingredient.cost + cost, 2);
-    ingredients.set(id, ingredient);
+    for (const { category } of row.product.categories) {
+      const entry = categories.get(category.id) ?? {
+        categoryId: category.id,
+        name: category.name,
+        products: 0,
+        cost: 0,
+        productIds: new Set<string>(),
+      };
+      entry.cost = round(entry.cost + cost, 2);
+      entry.productIds.add(row.productId);
+      entry.products = entry.productIds.size;
+      categories.set(category.id, entry);
+    }
   }
-  return [...ingredients.values()].sort((a, b) => b.cost - a.cost);
+  return [...categories.values()]
+    .map(({ productIds: _ids, ...entry }) => entry)
+    .sort((a, b) => b.cost - a.cost);
 }
 
 function sum(values: number[]): number {

@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import {
   type ApplicationMethod,
+  type ConcentrationUnit,
   type DoseUnit,
   Prisma,
   StockMovementType,
@@ -31,17 +32,23 @@ export interface NamedRef {
   name: string;
 }
 
-/** Name (commercial), main active ingredient and the category that comes with it. */
+/** One active ingredient of a product, with its concentration as written on the label. */
+export interface ProductIngredientInfo extends NamedRef {
+  concentration: number | null;
+  /** Set whenever concentration is. */
+  concentrationUnit: ConcentrationUnit | null;
+}
+
+/** Name (commercial), composition and categories. */
 export interface ProductInfo {
   id: string;
   name: string;
   unit: DoseUnit;
-  ingredient: NamedRef;
-  /** Percent of the main ingredient. */
-  concentration: number | null;
+  /** In the order entered; at least one. */
+  ingredients: ProductIngredientInfo[];
   brand: string | null;
-  /** The ingredient's. */
-  category: NamedRef;
+  /** By name; at least one. */
+  categories: NamedRef[];
 }
 
 /** What engineers see when picking a product: never prices. */
@@ -86,21 +93,21 @@ export interface AdminCategory {
   id: string;
   name: string;
   active: boolean;
-  ingredientCount: number;
+  productCount: number;
 }
 
 export interface AdminIngredient {
   id: string;
   name: string;
   active: boolean;
-  category: NamedRef;
   productCount: number;
 }
 
 export interface AdminProducts {
   greenhouses: GreenhouseRef[];
+  /** By name. */
   products: AdminProduct[];
-  /** By category, then name. */
+  /** By name. */
   ingredients: AdminIngredient[];
   categories: AdminCategory[];
 }
@@ -162,33 +169,52 @@ const productSelect = {
   id: true,
   name: true,
   unit: true,
-  concentration: true,
   brand: true,
   active: true,
-  ingredient: {
+  ingredients: {
+    orderBy: { order: 'asc' },
     select: {
-      id: true,
-      name: true,
-      category: { select: { id: true, name: true } },
+      concentration: true,
+      concentrationUnit: true,
+      ingredient: { select: { id: true, name: true } },
     },
+  },
+  categories: {
+    orderBy: { category: { name: 'asc' } },
+    select: { category: { select: { id: true, name: true } } },
   },
 } satisfies Prisma.ProductSelect;
 
 type ProductRow = Prisma.ProductGetPayload<{ select: typeof productSelect }>;
 
-/** Grouped as the field asks for them: category, main ingredient, then name. */
-const productOrder = [
-  { ingredient: { category: { name: 'asc' } } },
-  { ingredient: { name: 'asc' } },
-  { name: 'asc' },
-] satisfies Prisma.ProductOrderByWithRelationInput[];
+/** A flat list: a product with several ingredients or categories can't sit in one group. */
+const productOrder = { name: 'asc' } satisfies Prisma.ProductOrderByWithRelationInput;
 
-function productInfo({
-  ingredient: { category, ...ingredient },
+export function productInfo({
+  ingredients,
+  categories,
   active: _active,
   ...row
 }: ProductRow): ProductInfo {
-  return { ...row, ingredient, category };
+  return {
+    ...row,
+    ingredients: ingredients.map(({ ingredient, ...concentration }) => ({
+      ...ingredient,
+      ...concentration,
+    })),
+    categories: categories.map(({ category }) => category),
+  };
+}
+
+/** Nested writes for a product's composition, keeping the order given. */
+function compositionData(
+  ingredients: {
+    ingredientId: string;
+    concentration: number | null;
+    concentrationUnit: ConcentrationUnit | null;
+  }[],
+) {
+  return ingredients.map((row, order) => ({ ...row, order }));
 }
 
 const INGREDIENT_TAKEN = 'Ya existe un ingrediente activo con ese nombre';
@@ -239,12 +265,11 @@ export class ProductsService {
         select: productSelect,
       }),
       this.prisma.activeIngredient.findMany({
-        orderBy: [{ category: { name: 'asc' } }, { name: 'asc' }],
+        orderBy: { name: 'asc' },
         select: {
           id: true,
           name: true,
           active: true,
-          category: { select: { id: true, name: true } },
           _count: { select: { products: true } },
         },
       }),
@@ -254,7 +279,7 @@ export class ProductsService {
           id: true,
           name: true,
           active: true,
-          _count: { select: { ingredients: true } },
+          _count: { select: { products: true } },
         },
       }),
       this.greenhouses(),
@@ -278,7 +303,7 @@ export class ProductsService {
       })),
       categories: categories.map(({ _count, ...category }) => ({
         ...category,
-        ingredientCount: _count.ingredients,
+        productCount: _count.products,
       })),
     };
   }
@@ -382,16 +407,19 @@ export class ProductsService {
   }
 
   async create(body: CreateProduct): Promise<ProductDetail> {
-    await this.assertIngredient(body.ingredientId);
+    await this.assertIngredients(body.ingredients.map((i) => i.ingredientId));
+    await this.assertCategories(body.categoryIds);
     await this.assertGreenhouses(body.minimums.map((m) => m.greenhouseId));
     const product = await this.uniqueName(() =>
       this.prisma.product.create({
         data: {
           name: body.name,
-          ingredientId: body.ingredientId,
-          concentration: body.concentration,
           brand: body.brand,
           unit: body.unit,
+          ingredients: { create: compositionData(body.ingredients) },
+          categories: {
+            create: body.categoryIds.map((categoryId) => ({ categoryId })),
+          },
           minimums: { create: body.minimums },
         },
       }),
@@ -400,13 +428,41 @@ export class ProductsService {
   }
 
   async update(id: string, body: UpdateProduct): Promise<ProductDetail> {
-    const product = await this.assertProduct(id);
-    // The current one stays valid even if it was deactivated since.
-    if (body.ingredientId && body.ingredientId !== product.ingredientId) {
-      await this.assertIngredient(body.ingredientId);
+    const current = await this.prisma.product.findUnique({
+      where: { id },
+      select: {
+        ingredients: { select: { ingredientId: true } },
+        categories: { select: { categoryId: true } },
+      },
+    });
+    if (!current) throw new NotFoundException('El producto no existe');
+    const { minimums = [], ingredients, categoryIds, ...fields } = body;
+    // Its current ones stay valid even if they were deactivated since.
+    if (ingredients) {
+      await this.assertIngredients(
+        ingredients.map((i) => i.ingredientId),
+        new Set(current.ingredients.map((i) => i.ingredientId)),
+      );
     }
-    const { minimums = [], ...data } = body;
+    if (categoryIds) {
+      await this.assertCategories(
+        categoryIds,
+        new Set(current.categories.map((c) => c.categoryId)),
+      );
+    }
     await this.assertGreenhouses(minimums.map((m) => m.greenhouseId));
+    const data: Prisma.ProductUpdateInput = {
+      ...fields,
+      ...(ingredients && {
+        ingredients: { deleteMany: {}, create: compositionData(ingredients) },
+      }),
+      ...(categoryIds && {
+        categories: {
+          deleteMany: {},
+          create: categoryIds.map((categoryId) => ({ categoryId })),
+        },
+      }),
+    };
     await this.uniqueName(() =>
       this.prisma.$transaction([
         this.prisma.product.update({ where: { id }, data }),
@@ -526,7 +582,6 @@ export class ProductsService {
   }
 
   async createIngredient(body: CreateIngredient): Promise<AdminProducts> {
-    await this.assertCategory(body.categoryId);
     await this.uniqueName(
       () => this.prisma.activeIngredient.create({ data: body }),
       INGREDIENT_TAKEN,
@@ -543,9 +598,6 @@ export class ProductsService {
     });
     if (!ingredient)
       throw new NotFoundException('El ingrediente activo no existe');
-    if (body.categoryId && body.categoryId !== ingredient.categoryId) {
-      await this.assertCategory(body.categoryId);
-    }
     await this.uniqueName(
       () => this.prisma.activeIngredient.update({ where: { id }, data: body }),
       INGREDIENT_TAKEN,
@@ -565,7 +617,7 @@ export class ProductsService {
     id: string,
     body: UpdateCategory,
   ): Promise<AdminProducts> {
-    await this.assertCategory(id, false);
+    await this.assertCategory(id);
     await this.uniqueName(
       () => this.prisma.productCategory.update({ where: { id }, data: body }),
       'Ya existe una categoría con ese nombre',
@@ -733,22 +785,39 @@ export class ProductsService {
     return product;
   }
 
-  private async assertIngredient(id: string): Promise<void> {
-    const ingredient = await this.prisma.activeIngredient.findUnique({
-      where: { id },
+  /** All must exist and be active, except those in `allowed` (already on the product). */
+  private async assertIngredients(
+    ids: string[],
+    allowed: ReadonlySet<string> = new Set(),
+  ): Promise<void> {
+    const found = await this.prisma.activeIngredient.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, active: true },
     });
-    if (!ingredient?.active) {
+    if (!usable(ids, found, allowed)) {
       throw new NotFoundException('El ingrediente activo no existe');
     }
   }
 
-  private async assertCategory(id: string, mustBeActive = true): Promise<void> {
+  /** All must exist and be active, except those in `allowed` (already on the product). */
+  private async assertCategories(
+    ids: string[],
+    allowed: ReadonlySet<string> = new Set(),
+  ): Promise<void> {
+    const found = await this.prisma.productCategory.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, active: true },
+    });
+    if (!usable(ids, found, allowed)) {
+      throw new NotFoundException('La categoría no existe');
+    }
+  }
+
+  private async assertCategory(id: string): Promise<void> {
     const category = await this.prisma.productCategory.findUnique({
       where: { id },
     });
-    if (!category || (mustBeActive && !category.active)) {
-      throw new NotFoundException('La categoría no existe');
-    }
+    if (!category) throw new NotFoundException('La categoría no existe');
   }
 
   private async assertGreenhouses(ids: string[]): Promise<void> {
@@ -805,6 +874,22 @@ export class ProductsService {
 }
 
 const UNIT_SYMBOLS: Partial<Record<DoseUnit, string>> = { L: 'L', KG: 'kg', G: 'g' };
+
+/**
+ * Whether every id was found, and is active or already allowed (an existing
+ * product keeps a reference that was deactivated since).
+ */
+export function usable(
+  ids: string[],
+  found: { id: string; active: boolean }[],
+  allowed: ReadonlySet<string>,
+): boolean {
+  const byId = new Map(found.map((row) => [row.id, row]));
+  return ids.every((id) => {
+    const row = byId.get(id);
+    return row !== undefined && (row.active || allowed.has(id));
+  });
+}
 
 export function stockKey(productId: string, greenhouseId: string): string {
   return `${productId}:${greenhouseId}`;
