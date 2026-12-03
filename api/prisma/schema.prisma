@@ -33,8 +33,9 @@ enum DoseUnit {
   G
 }
 
-/// INITIAL: stock counted in a greenhouse at go-live, loaded once by the
-/// production inventory seed (PLAN §14, "Puesta en marcha").
+/// INITIAL: stock counted in a greenhouse at go-live, loaded by the
+/// production inventory seed (PLAN §14, "Puesta en marcha"): at most one per
+/// product and greenhouse, always its first movement there.
 enum StockMovementType {
   INITIAL
   ENTRY

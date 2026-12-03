@@ -257,6 +257,16 @@ describe('checkInventory', () => {
       'Fila 3: ya existe el ingrediente activo "Magnesio"; escríbelo igual (aquí dice "magnesio")',
     ]);
   });
+
+  it('adds an existing product to a new greenhouse, but not where it already has stock', () => {
+    const rows = rowsOf(
+      `${HEADER}\nBungalows,Filter,Abamectina,Químico,L,1,30,0\nEl Dorado,Filter,Abamectina,Químico,L,1,30,0`,
+    );
+    const stocked = [{ product: 'Filter', greenhouse: 'Bungalows' }];
+    expect(checkInventory(rows, { ...context, stocked })).toEqual([
+      'Fila 2: Filter ya tiene stock en Bungalows; regístralo con un ingreso o un ajuste en la web',
+    ]);
+  });
 });
 
 describe('splitList', () => {
@@ -276,7 +286,11 @@ describe('parseConcentrations', () => {
   });
 
   it('pairs one concentration with each ingredient, in its unit', () => {
-    expect(parseConcentrations('11%,8%,6%', 3)).toEqual([pct(11), pct(8), pct(6)]);
+    expect(parseConcentrations('11%,8%,6%', 3)).toEqual([
+      pct(11),
+      pct(8),
+      pct(6),
+    ]);
     expect(parseConcentrations('2,5; 3', 2)).toEqual([pct(2.5), pct(3)]);
     expect(parseConcentrations('2,5', 1)).toEqual([pct(2.5)]);
     expect(parseConcentrations('', 2)).toEqual([

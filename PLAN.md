@@ -397,7 +397,7 @@ Las facturas de compra **no** se registran aquí: ya las lleva otra aplicación.
 - **No se registran compras ni facturas:** las lleva otra aplicación.
 - **El precio por unidad es obligatorio en cada ingreso de stock,** lo registre el admin o un ingeniero, también en el inventario inicial, para que el costo por lote siempre salga completo.
 - **Unidades:** la cantidad usada se puede escribir en L o ml para los productos que se miden en volumen, y en kg, g o mg para los que se miden en peso. Se convierte a la medida del producto antes de descontar, por ejemplo 100 g de un producto en KG descuenta 0,1 KG.
-- **Puesta en marcha:** el inventario inicial se carga **una sola vez con un seed de producción** a partir de una tabla (ver "Puesta en marcha"). La app no tiene pantalla para el conteo inicial: un producto creado desde la administración empieza en 0 y su stock entra con los ingresos.
+- **Puesta en marcha:** el inventario inicial se carga **con un seed de producción** a partir de una tabla, de una vez o por partes (ver "Puesta en marcha"). La app no tiene pantalla para el conteo inicial: un producto creado desde la administración empieza en 0 y su stock entra con los ingresos.
 
 ### Reglas
 
@@ -426,7 +426,7 @@ El stock de un producto en un invernadero es la suma de sus movimientos con ese 
 
 ### Puesta en marcha
 
-Hoy ya hay productos en uso y nada de lo aplicado antes se puede reconstruir. Por eso el inventario empieza con un **conteo inicial**, sin intentar calcular el pasado. Como solo se hace una vez, no tiene pantalla: se carga con un **seed de producción**.
+Hoy ya hay productos en uso y nada de lo aplicado antes se puede reconstruir. Por eso el inventario empieza con un **conteo inicial**, sin intentar calcular el pasado. Como se hace solo al empezar, no tiene pantalla: se carga con un **seed de producción**. Si el conteo llega por partes (por ejemplo, un encargado a la vez), cada parte se carga con su propia tabla y su fecha.
 
 1. **El día que se empiece a usar, antes de trabajar, se cuenta cada invernadero:** cuánto queda de cada producto, incluidos los envases abiertos (por ejemplo, "Filter: 0,5 LT").
 2. **El conteo se pasa a una tabla (CSV),** una fila por producto e invernadero:
@@ -448,7 +448,7 @@ Hoy ya hay productos en uso y nada de lo aplicado antes se puede reconstruir. Po
 3. **Se ejecuta el seed de producción** con la tabla y la fecha del conteo. Crea las categorías, ingredientes activos y productos que falten, el mínimo de cada producto en cada invernadero y un movimiento `INITIAL` por fila, con la fecha del conteo y a nombre del administrador. Requisitos y reglas:
    - El administrador debe existir en `User`: tiene que haber entrado una vez a la web antes de ejecutarlo.
    - Primero valida toda la tabla. Si un nombre de invernadero no coincide, un producto tiene ingredientes, concentraciones, categorías o unidades distintas entre filas, hay más o menos concentraciones que ingredientes, un nombre está escrito de dos formas, o falta un dato, se detiene sin guardar nada e indica la fila que falló.
-   - Guarda todo en una transacción y solo corre si todavía no hay movimientos `INITIAL`, así que ejecutarlo dos veces no duplica nada.
+   - Guarda todo en una transacción. Se puede ejecutar varias veces, una por parte: rechaza la fila de un producto que **ya tiene movimientos en ese invernadero** (su stock ya cambia con ingresos y ajustes), así que cargar dos veces la misma tabla no duplica nada. Un producto ya cargado sí puede entrar a otro invernadero donde aún no tiene stock.
    - Es un script aparte del seed de la plantilla (`prisma/seed.ts`), que sigue sin tocar el inventario: `prisma/seed-inventory.ts`. Desde `api/`:
 
      ```bash
@@ -489,7 +489,7 @@ Inventario por invernadero (hecho):
 6. ~~Modelo y API: `greenhouseId` en `StockMovement`, `ProductGreenhouse` con el mínimo, stock y alertas por invernadero, aplicaciones que descuentan del invernadero del lote, ingresos y ajustes con invernadero, y alta de producto sin conteo inicial. Con tests. La migración la ejecuta el usuario.~~ (hecho)
 7. ~~Formulario de ingenieros: el selector muestra el stock del invernadero del lote.~~ (hecho)
 8. ~~Pantallas de administración: lista, detalle, alta, ingreso y ajuste por invernadero.~~ (hecho)
-9. ~~Seed de producción del inventario inicial desde el CSV (ver "Puesta en marcha"). Se ejecuta una vez, al salir a producción.~~ (hecho; falta ejecutarlo al salir a producción)
+9. ~~Seed de producción del inventario inicial desde el CSV (ver "Puesta en marcha"). Se ejecuta al salir a producción, de una vez o por partes.~~ (hecho; falta ejecutarlo al salir a producción)
 
 Composición y categorías por producto:
 

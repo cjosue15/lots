@@ -1,6 +1,7 @@
 /**
  * Production seed: the initial inventory counted at go-live (PLAN §14,
- * "Puesta en marcha"). Run it once:
+ * "Puesta en marcha"). It can run several times, one table per part, as the
+ * counts come in:
  *
  *   pnpm db:seed:inventory <archivo.csv> <fecha YYYY-MM-DD> <email del admin>
  *
@@ -8,7 +9,8 @@
  * Then, in one transaction, it creates the missing categories, active
  * ingredients and products,
  * each product's minimum in each greenhouse and one INITIAL movement per row.
- * It refuses to run when INITIAL movements already exist.
+ * A row is refused when its product already has movements in that greenhouse:
+ * from then on its stock changes with entries or adjustments.
  */
 import 'dotenv/config';
 import { readFileSync } from 'node:fs';
@@ -62,11 +64,9 @@ async function main(): Promise<void> {
   if (!parsed.ok && !parsed.rows.length) throw new Abort(parsed.errors);
   const { rows } = parsed;
 
-  const [initials, admin, greenhouses, categories, ingredients, products] =
+  const [stocked, admin, greenhouses, categories, ingredients, products] =
     await Promise.all([
-      prisma.stockMovement.count({
-        where: { type: StockMovementType.INITIAL },
-      }),
+      stockedPairs(prisma),
       prisma.user.findFirst({
         where: { email: { equals: email, mode: 'insensitive' } },
       }),
@@ -83,11 +83,6 @@ async function main(): Promise<void> {
         },
       }),
     ]);
-  if (initials) {
-    throw new Abort([
-      `Ya hay ${initials} movimientos de inventario inicial: el seed solo se ejecuta una vez`,
-    ]);
-  }
   if (!admin) {
     throw new Abort([
       `No existe el usuario ${email}: debe entrar una vez a la web antes de ejecutar el seed`,
@@ -108,6 +103,7 @@ async function main(): Promise<void> {
         ingredients: p.ingredients.map((i) => i.ingredient.name),
         categories: p.categories.map((c) => c.category.name),
       })),
+    stocked,
   });
   const errors = byLine([...(parsed.ok ? [] : parsed.errors), ...dbErrors]);
   if (errors.length) throw new Abort(errors);
@@ -120,13 +116,20 @@ async function main(): Promise<void> {
 
   await prisma.$transaction(
     async (tx) => {
-      // Checked again inside the transaction, so two runs at once can't both write.
-      if (
-        await tx.stockMovement.count({
-          where: { type: StockMovementType.INITIAL },
-        })
-      ) {
-        throw new Abort(['Otro proceso ya cargó el inventario inicial']);
+      // Checked again inside the transaction, in case stock came in meanwhile.
+      const now = new Set(
+        (await stockedPairs(tx)).map((s) => `${s.product}|${s.greenhouse}`),
+      );
+      const taken = rows.filter((row) =>
+        now.has(`${row.product}|${row.greenhouse}`),
+      );
+      if (taken.length) {
+        throw new Abort(
+          taken.map(
+            (row) =>
+              `Fila ${row.line}: ${row.product} recibió stock en ${row.greenhouse} mientras se cargaba`,
+          ),
+        );
       }
       for (const row of rows) {
         let productId = productIds.get(row.product);
@@ -203,6 +206,23 @@ async function main(): Promise<void> {
       `${created.ingredients} ${created.ingredients === 1 ? 'ingrediente activo' : 'ingredientes activos'} y ` +
       `${created.categories} ${created.categories === 1 ? 'categoría' : 'categorías'}.`,
   );
+}
+
+/** Product and greenhouse names of every pair that already has movements. */
+async function stockedPairs(
+  db: Pick<PrismaClient, 'stockMovement'>,
+): Promise<{ product: string; greenhouse: string }[]> {
+  const moved = await db.stockMovement.findMany({
+    distinct: ['productId', 'greenhouseId'],
+    select: {
+      product: { select: { name: true } },
+      greenhouse: { select: { name: true } },
+    },
+  });
+  return moved.map((m) => ({
+    product: m.product.name,
+    greenhouse: m.greenhouse.name,
+  }));
 }
 
 main()

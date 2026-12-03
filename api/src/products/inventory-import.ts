@@ -49,6 +49,11 @@ export interface InventoryContext {
     ingredients: string[];
     categories: string[];
   }[];
+  /**
+   * Products that already have movements in a greenhouse: their stock there
+   * changes with entries or adjustments, never with another initial count.
+   */
+  stocked?: { product: string; greenhouse: string }[];
 }
 
 /**
@@ -199,7 +204,8 @@ export function parseInventory(text: string): ParseResult {
     }
     const categoryCell = required('category', 'la categoría');
     const categories = splitList(categoryCell);
-    if (categoryCell && !categories.length) rowErrors.push('falta la categoría');
+    if (categoryCell && !categories.length)
+      rowErrors.push('falta la categoría');
     if (hasRepeated(ingredientNames)) {
       rowErrors.push('un ingrediente activo está repetido');
     }
@@ -333,8 +339,9 @@ export function byLine(errors: string[]): string[] {
 
 /**
  * Checks the rows against the database: greenhouses must exist with that
- * exact name, and products that already exist must keep their unit,
- * ingredients and categories. New categories, ingredients and products are
+ * exact name, products that already exist must keep their unit,
+ * ingredients and categories, and a product can't get a second initial
+ * count in a greenhouse where it already has stock. New categories, ingredients and products are
  * fine (the seed creates them), unless they only differ from an existing one
  * in accents or capitals.
  */
@@ -350,6 +357,9 @@ export function checkInventory(
   );
   const categories = new Set(context.categories);
   const ingredients = new Set(context.ingredients);
+  const stocked = new Set(
+    (context.stocked ?? []).map((s) => `${s.product}|${s.greenhouse}`),
+  );
 
   for (const row of rows) {
     if (!greenhouses.has(row.greenhouse)) {
@@ -362,6 +372,11 @@ export function checkInventory(
             ? `; ¿quisiste decir "${close}"?`
             : ` (usa ${context.greenhouses.map((g) => `"${g}"`).join(', ')})`
         }`,
+      );
+    }
+    if (stocked.has(`${row.product}|${row.greenhouse}`)) {
+      errors.push(
+        `Fila ${row.line}: ${row.product} ya tiene stock en ${row.greenhouse}; regístralo con un ingreso o un ajuste en la web`,
       );
     }
     for (const category of row.categories) {
@@ -468,7 +483,10 @@ export function parseConcentrations(
     }
     const parsed = parseConcentration(part);
     if (!parsed.ok) return parsed.message;
-    values.push({ concentration: parsed.value, concentrationUnit: parsed.unit });
+    values.push({
+      concentration: parsed.value,
+      concentrationUnit: parsed.unit,
+    });
   }
   return values;
 }
@@ -486,7 +504,9 @@ function sameNames(a: string[], b: string[]): boolean {
 /** Ingredients with their concentrations, in any order. */
 function compositionKey(row: InventoryRow): string {
   return row.ingredients
-    .map((i) => `${i.name}=${i.concentration ?? ''}${i.concentrationUnit ?? ''}`)
+    .map(
+      (i) => `${i.name}=${i.concentration ?? ''}${i.concentrationUnit ?? ''}`,
+    )
     .sort()
     .join('|');
 }
