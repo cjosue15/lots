@@ -151,6 +151,80 @@
                           </button>
                         </div>
                       }
+                      @case ('IRRIGATION_MIX') {
+                        <div class="flex flex-col gap-3">
+                          <label class="flex min-h-11 items-center gap-3 text-sm font-medium">
+                            <input
+                              type="checkbox"
+                              formControlName="amendments"
+                              class="size-5 rounded accent-primary"
+                              aria-describedby="log-amendments-hint"
+                            />
+                            Enmiendas
+                          </label>
+                          <p id="log-amendments-hint" class="-mt-2 text-sm text-muted-foreground">
+                            Márcalo si el agua llevó productos. Se descuentan del stock del
+                            invernadero.
+                          </p>
+                          @if (form.controls.amendments.value) {
+                            @for (
+                              group of form.controls.products.controls;
+                              track group;
+                              let i = $index
+                            ) {
+                              <app-product-fields
+                                mode="amendment"
+                                [group]="group"
+                                [index]="i"
+                                [products]="data.products"
+                                [greenhouse]="data.lot.greenhouse.name"
+                                [removable]="form.controls.products.length > 1"
+                                (remove)="removeProduct(i)"
+                              />
+                            }
+                            <button
+                              hlmBtn
+                              type="button"
+                              variant="outline"
+                              class="self-start bg-card"
+                              (click)="addProduct()"
+                            >
+                              <ng-icon name="lucidePlus" size="16" aria-hidden="true" />
+                              Agregar enmienda
+                            </button>
+                          }
+                        </div>
+                      }
+                      @case ('SPRAY') {
+                        <div class="flex flex-col gap-3">
+                          @for (
+                            group of form.controls.products.controls;
+                            track group;
+                            let i = $index
+                          ) {
+                            <app-product-fields
+                              mode="spray"
+                              [group]="group"
+                              [index]="i"
+                              [products]="data.products"
+                              [greenhouse]="data.lot.greenhouse.name"
+                              [legacyName]="legacyNames()[i] ?? null"
+                              [removable]="form.controls.products.length > 1"
+                              (remove)="removeProduct(i)"
+                            />
+                          }
+                          <button
+                            hlmBtn
+                            type="button"
+                            variant="outline"
+                            class="self-start bg-card"
+                            (click)="addProduct()"
+                          >
+                            <ng-icon name="lucidePlus" size="16" aria-hidden="true" />
+                            Agregar producto
+                          </button>
+                        </div>
+                      }
                       @case ('IRRIGATION') {
                         <hlm-field>
                           <label hlmFieldLabel for="log-humidity">Humedad</label>

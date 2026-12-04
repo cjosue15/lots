@@ -1,11 +1,18 @@
-export type DetailType = 'NONE' | 'APPLICATION' | 'IRRIGATION' | 'PEST_CHECK' | 'FERTILIZER_EVAL';
+export type DetailType =
+  | 'NONE'
+  | 'APPLICATION'
+  | 'IRRIGATION'
+  | 'IRRIGATION_MIX'
+  | 'SPRAY'
+  | 'PEST_CHECK'
+  | 'FERTILIZER_EVAL';
 
 /** Volume: L, ML. Weight: KG, G, MG. Products are measured in L, KG or G. */
 export type DoseUnit = 'MG' | 'ML' | 'L' | 'KG' | 'G';
 /** How a product was applied: through the irrigation system or sprayed. */
 export type ApplicationMethod = 'SYSTEM' | 'SPRAY';
 
-/** One product of an APPLICATION log. */
+/** One product of an APPLICATION, IRRIGATION_MIX or SPRAY log. */
 export interface ApplicationProduct {
   /** Catalog product; null on logs from before the catalog. */
   productId: string | null;
@@ -54,7 +61,7 @@ export interface ActionLog {
   detailType: DetailType | null;
   date: string;
   details: Record<string, unknown> | null;
-  /** APPLICATION logs only; empty otherwise. */
+  /** APPLICATION, IRRIGATION_MIX and SPRAY logs only; empty otherwise. */
   products: ApplicationProduct[];
   notes: string | null;
   user: { id: string; displayName: string };

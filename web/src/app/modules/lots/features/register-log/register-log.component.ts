@@ -53,6 +53,9 @@ interface FormContext {
   log: ActionLogDetail | null;
 }
 
+/** Detail types whose logs carry products; on update `[]` clears them. */
+const WITH_PRODUCTS = new Set<DetailType>(['APPLICATION', 'IRRIGATION_MIX', 'SPRAY']);
+
 @Component({
   selector: 'app-register-log',
   imports: [
@@ -115,6 +118,8 @@ export class RegisterLogComponent {
     date: [this.today, Validators.required],
     products: this.fb.nonNullable.array([productForm(this.fb.nonNullable)]),
     humidity: [''],
+    /** IRRIGATION_MIX: products were mixed into the water. */
+    amendments: [false],
     result: [''],
     chemicalApplied: [''],
     fertilizerResult: [''],
@@ -255,6 +260,7 @@ export class RegisterLogComponent {
       otherPhaseId: log.actionId ? '' : (log.phase?.id ?? ''),
       date: log.date,
       humidity: text('humidity'),
+      amendments: log.detailType === 'IRRIGATION_MIX' && log.products.length > 0,
       result: log.detailType === 'PEST_CHECK' ? text('result') : '',
       chemicalApplied: typeof chemical === 'boolean' ? (chemical ? 'yes' : 'no') : '',
       fertilizerResult: log.detailType === 'FERTILIZER_EVAL' ? text('result') : '',
@@ -293,10 +299,20 @@ export class RegisterLogComponent {
 
   /** Filled product rows, in order; empty rows are skipped. */
   private readProducts(): ProductInput[] {
-    if (this.detailType() !== 'APPLICATION') return [];
+    if (!this.takesProducts()) return [];
     return this.form.controls.products.controls
       .map(readProduct)
       .filter((p): p is ProductInput => p !== null);
+  }
+
+  /** APPLICATION and SPRAY always; a riego only with «Enmiendas» checked. */
+  private takesProducts(): boolean {
+    const type = this.detailType();
+    return (
+      type === 'APPLICATION' ||
+      type === 'SPRAY' ||
+      (type === 'IRRIGATION_MIX' && this.form.controls.amendments.value)
+    );
   }
 
   /** PATCH body: every editable field, `null` clears it. */
@@ -308,7 +324,7 @@ export class RegisterLogComponent {
       body.phaseId = v.otherPhaseId || null;
     } else if (this.detailType() !== 'NONE') {
       body.details = this.buildDetails() ?? null;
-      if (this.detailType() === 'APPLICATION') body.products = products;
+      if (WITH_PRODUCTS.has(this.detailType())) body.products = products;
     }
     return body;
   }

@@ -1,4 +1,4 @@
-import { Component, computed, effect, input, output } from '@angular/core';
+import { Component, computed, effect, input, output, signal, untracked } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import {
   type FormControl,
@@ -81,16 +81,16 @@ export function readProduct(group: ProductForm): ProductInput | null {
     @let n = index() + 1;
     @let id = 'product-' + index();
     <fieldset [formGroup]="group()" class="rounded-lg border bg-card p-3">
-      <legend class="sr-only">Producto {{ n }}</legend>
+      <legend class="sr-only">{{ noun() }} {{ n }}</legend>
       <div class="mb-3 flex min-h-8 items-center justify-between gap-2">
-        <span class="text-sm font-medium" aria-hidden="true">Producto {{ n }}</span>
+        <span class="text-sm font-medium" aria-hidden="true">{{ noun() }} {{ n }}</span>
         @if (removable()) {
           <button
             hlmBtn
             type="button"
             variant="ghost"
             size="icon-sm"
-            [attr.aria-label]="'Quitar producto ' + n"
+            [attr.aria-label]="'Quitar ' + noun().toLowerCase() + ' ' + n"
             (click)="remove.emit()"
           >
             <ng-icon name="lucideTrash2" size="16" aria-hidden="true" />
@@ -98,6 +98,27 @@ export function readProduct(group: ProductForm): ProductInput | null {
         }
       </div>
       <hlm-field-group class="gap-4">
+        @if (byType()) {
+          <!-- Only narrows the product list: what is saved is the product. -->
+          <hlm-field>
+            <label hlmFieldLabel [for]="id + '-type'">Tipo</label>
+            <hlm-select
+              [value]="category()"
+              (valueChange)="pickCategory($any($event) ?? '')"
+              [itemToString]="categoryName"
+            >
+              <hlm-select-trigger [buttonId]="id + '-type'" class="w-full">
+                <hlm-select-value placeholder="Todos los tipos" />
+              </hlm-select-trigger>
+              <hlm-select-content *hlmSelectPortal>
+                <hlm-select-item value="">Todos los tipos</hlm-select-item>
+                @for (c of categories(); track c.id) {
+                  <hlm-select-item [value]="c.id">{{ c.name }}</hlm-select-item>
+                }
+              </hlm-select-content>
+            </hlm-select>
+          </hlm-field>
+        }
         <hlm-field>
           <label hlmFieldLabel [for]="id + '-name'">Producto</label>
           <hlm-combobox formControlName="productId" [itemToString]="productName" [filter]="matches">
@@ -109,7 +130,7 @@ export function readProduct(group: ProductForm): ProductInput | null {
             <hlm-combobox-content *hlmComboboxPortal>
               <hlm-combobox-empty>Ningún producto coincide.</hlm-combobox-empty>
               <div hlmComboboxList aria-label="Productos del catálogo">
-                @for (product of products(); track product.id) {
+                @for (product of listed(); track product.id) {
                   <hlm-combobox-item [value]="product.id">
                     <span class="min-w-0">
                       <span class="block truncate">{{ product.name }}</span>
@@ -180,19 +201,21 @@ export function readProduct(group: ProductForm): ProductInput | null {
             </hlm-select>
           </hlm-field>
         </div>
-        <hlm-field>
-          <label hlmFieldLabel [for]="id + '-method'">Forma de aplicación</label>
-          <hlm-select formControlName="method" [itemToString]="methodLabel">
-            <hlm-select-trigger [buttonId]="id + '-method'" class="w-full">
-              <hlm-select-value placeholder="Sin indicar" />
-            </hlm-select-trigger>
-            <hlm-select-content *hlmSelectPortal>
-              @for (option of methods; track option[0]) {
-                <hlm-select-item [value]="option[0]">{{ option[1] }}</hlm-select-item>
-              }
-            </hlm-select-content>
-          </hlm-select>
-        </hlm-field>
+        @if (!byType()) {
+          <hlm-field>
+            <label hlmFieldLabel [for]="id + '-method'">Forma de aplicación</label>
+            <hlm-select formControlName="method" [itemToString]="methodLabel">
+              <hlm-select-trigger [buttonId]="id + '-method'" class="w-full">
+                <hlm-select-value placeholder="Sin indicar" />
+              </hlm-select-trigger>
+              <hlm-select-content *hlmSelectPortal>
+                @for (option of methods; track option[0]) {
+                  <hlm-select-item [value]="option[0]">{{ option[1] }}</hlm-select-item>
+                }
+              </hlm-select-content>
+            </hlm-select>
+          </hlm-field>
+        }
       </hlm-field-group>
     </fieldset>
   `,
@@ -208,7 +231,31 @@ export class ProductFieldsComponent {
   /** Name typed on a log from before the catalog, shown until a product is picked. */
   readonly legacyName = input<string | null>(null);
   readonly removable = input(false);
+  /**
+   * `application`: any product, with its method. `amendment` (mixed into an
+   * irrigation) and `spray` (fumigación) pick the product by type first (a
+   * category) and have a fixed method, so no method field.
+   */
+  readonly mode = input<'application' | 'amendment' | 'spray'>('application');
   readonly remove = output<void>();
+
+  protected readonly noun = computed(() => (this.mode() === 'amendment' ? 'Enmienda' : 'Producto'));
+  protected readonly byType = computed(() => this.mode() !== 'application');
+  /** Category id the product list is narrowed to; '' for all. */
+  protected readonly category = signal('');
+  /** Categories of the catalog's products, by name. */
+  protected readonly categories = computed(() => {
+    const all = new Map(this.products().flatMap((p) => p.categories.map((c) => [c.id, c])));
+    return [...all.values()].sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  });
+  protected readonly listed = computed(() => {
+    const id = this.category();
+    return id
+      ? this.products().filter((p) => p.categories.some((c) => c.id === id))
+      : this.products();
+  });
+  protected readonly categoryName = (id: string) =>
+    this.categories().find((c) => c.id === id)?.name ?? 'Todos los tipos';
 
   private readonly productId = toSignal(
     toObservable(this.group).pipe(
@@ -257,7 +304,23 @@ export class ProductFieldsComponent {
   protected readonly stockLabel = (product: CatalogProduct) =>
     formatAmount(product.stock, product.unit);
 
+  /** A new type clears a product that is not of that type. */
+  protected pickCategory(id: string): void {
+    this.category.set(id);
+    const product = this.selected();
+    if (id && product && !product.categories.some((c) => c.id === id)) {
+      this.group().controls.productId.setValue('');
+    }
+  }
+
   constructor() {
+    // A saved row picked by type opens with the type of its product.
+    effect(() => {
+      const product = this.selected();
+      if (this.byType() && product && !untracked(this.category)) {
+        this.category.set(product.categories[0]?.id ?? '');
+      }
+    });
     // Picking a product of the other kind (volume vs weight) moves the unit to one of its own.
     effect(() => {
       const product = this.selected();

@@ -245,6 +245,9 @@ export const WORKER_ACTIONS: Readonly<Record<string, WorkerAction>> = {
   // Water through the drip tape (every emitter drips) while the worker notes
   // the soil moisture on a clipboard.
   'riego-humedad': { motion: 'note', props: ['clipboard', 'pencil'], drip: true },
+  // Opens the valve and the drip tape waters; any enmiendas go in with the water.
+  riego: { motion: 'valve', props: [], drip: true },
+  fumigacion: { motion: 'spray', props: ['sprayer'], tint: PRODUCT.chemical },
   'control-calidad': { motion: 'inspect', props: ['clipboard'] },
   // General, from Crecimiento on: drawn among growing plants, or among
   // producing ones in Producción (see PRUNE_IN_PRODUCTION).
