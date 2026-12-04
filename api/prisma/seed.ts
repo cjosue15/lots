@@ -6,8 +6,15 @@ const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env['DATABASE_URL'] }),
 });
 
-const { NONE, APPLICATION, IRRIGATION, PEST_CHECK, FERTILIZER_EVAL } =
-  DetailType;
+const {
+  NONE,
+  APPLICATION,
+  IRRIGATION,
+  IRRIGATION_MIX,
+  SPRAY,
+  PEST_CHECK,
+  FERTILIZER_EVAL,
+} = DetailType;
 
 /** `code` links the action to its 3D animation (web farm-map/scene/workers). */
 type ActionSeed = [code: string, name: string, detailType: DetailType];
@@ -107,6 +114,10 @@ const GENERAL_ACTIONS: ActionSeed[] = [
   ['fungicida-general', 'Fungicida y enraizante', APPLICATION],
   ['foliares', 'Foliares', APPLICATION],
   ['riego-humedad', 'Riego y registro de humedad', IRRIGATION],
+  // Irrigation with products mixed in (enmiendas): they take stock like an application.
+  ['riego', 'Riego', IRRIGATION_MIX],
+  // Sprayed products, picked by type (a category): always «fumigación».
+  ['fumigacion', 'Fumigación', SPRAY],
   ['control-calidad', 'Control de calidad', NONE],
   // Daily or every other day from Crecimiento on: it doesn't move the phase.
   ['limpiar-planta', 'Limpiar la planta', NONE],

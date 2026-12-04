@@ -19,6 +19,8 @@ enum DetailType {
   NONE
   APPLICATION // products (ActionLogProduct)
   IRRIGATION // humidity
+  IRRIGATION_MIX // irrigation, optionally with products mixed in (enmiendas, ActionLogProduct)
+  SPRAY // fumigación: products (ActionLogProduct), always sprayed
   PEST_CHECK // result, chemicalApplied
   FERTILIZER_EVAL // result: WORKED | CHANGE
 }

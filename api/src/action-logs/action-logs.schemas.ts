@@ -4,8 +4,8 @@ import { daySchema, optionalText } from '../common/schemas.js';
 
 /**
  * Extra fields per action detail type (PLAN §8). All optional: only the data
- * type is checked. Unknown keys are dropped. APPLICATION keeps its products in
- * `products` (ActionLogProduct), not here.
+ * type is checked. Unknown keys are dropped. APPLICATION, IRRIGATION_MIX and
+ * SPRAY keep their products in `products` (ActionLogProduct), not here.
  */
 export const detailSchemas = {
   [DetailType.NONE]: z.object({}),
@@ -13,6 +13,8 @@ export const detailSchemas = {
   [DetailType.IRRIGATION]: z.object({
     humidity: optionalText(100),
   }),
+  [DetailType.IRRIGATION_MIX]: z.object({}),
+  [DetailType.SPRAY]: z.object({}),
   [DetailType.PEST_CHECK]: z.object({
     result: optionalText(500),
     chemicalApplied: z.boolean().optional(),
@@ -24,7 +26,7 @@ export const detailSchemas = {
 
 const detailsInput = z.record(z.string(), z.unknown()).nullable().optional();
 
-/** One product of an APPLICATION log, picked from the catalog (PLAN §14). */
+/** One product of an APPLICATION, IRRIGATION_MIX or SPRAY log, picked from the catalog (PLAN §14). */
 export const productSchema = z
   .object({
     productId: z.uuid('Elige el producto'),
@@ -46,7 +48,7 @@ export const productSchema = z
   }));
 export type ProductInput = z.output<typeof productSchema>;
 
-/** Only for APPLICATION actions. On update, `[]` removes every product. */
+/** Only for APPLICATION, IRRIGATION_MIX and SPRAY actions. On update, `[]` removes every product. */
 const productsInput = z.array(productSchema).max(20, 'Hasta 20 productos por registro').optional();
 
 export const createActionLogSchema = z

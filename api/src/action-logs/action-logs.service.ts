@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DetailType, Prisma, StockMovementType } from '../generated/prisma/client.js';
+import { ApplicationMethod, DetailType, Prisma, StockMovementType } from '../generated/prisma/client.js';
 import type { AuthUser } from '../auth/auth-user.js';
 import { fromDbDate, todayInPeru, toDbDate } from '../common/peru-date.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -333,10 +333,20 @@ export class ActionLogsService {
     return existing.map((p) => (p.productId ? resolved.shift()! : toSnapshot(p)));
   }
 
-  /** Products are only for APPLICATION actions. */
+  /**
+   * Products are only for APPLICATION, IRRIGATION_MIX and SPRAY actions. The
+   * ones mixed into an irrigation (enmiendas) always go in through the
+   * system; a fumigación is always sprayed.
+   */
   private checkProducts(type: DetailType, products: ProductInput[] | undefined): ProductInput[] {
     if (!products?.length) {
       return [];
+    }
+    if (type === DetailType.IRRIGATION_MIX) {
+      return products.map((p) => ({ ...p, method: ApplicationMethod.SYSTEM }));
+    }
+    if (type === DetailType.SPRAY) {
+      return products.map((p) => ({ ...p, method: ApplicationMethod.SPRAY }));
     }
     if (type !== DetailType.APPLICATION) {
       throw new BadRequestException(NO_PRODUCTS);
