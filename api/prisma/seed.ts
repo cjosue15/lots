@@ -110,14 +110,12 @@ const PHASES: [name: string, actions: ActionSeed[]][] = [
 
 const GENERAL_ACTIONS: ActionSeed[] = [
   ['revision-plagas', 'Revisión de plagas y enfermedades', PEST_CHECK],
-  ['aplicar-quimico', 'Aplicar químico', APPLICATION],
-  ['fungicida-general', 'Fungicida y enraizante', APPLICATION],
-  ['foliares', 'Foliares', APPLICATION],
-  ['riego-humedad', 'Riego y registro de humedad', IRRIGATION],
   // Irrigation with products mixed in (enmiendas): they take stock like an application.
   ['riego', 'Riego', IRRIGATION_MIX],
   // Sprayed products, picked by type (a category): always «fumigación».
   ['fumigacion', 'Fumigación', SPRAY],
+  // Was «Riego y registro de humedad» until Riego got its own action.
+  ['riego-humedad', 'Registro de humedad', IRRIGATION],
   ['control-calidad', 'Control de calidad', NONE],
   // Daily or every other day from Crecimiento on: it doesn't move the phase.
   ['limpiar-planta', 'Limpiar la planta', NONE],

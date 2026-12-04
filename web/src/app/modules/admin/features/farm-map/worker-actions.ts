@@ -242,9 +242,9 @@ export const WORKER_ACTIONS: Readonly<Record<string, WorkerAction>> = {
   'aplicar-quimico': { motion: 'spray', props: ['sprayer'], tint: PRODUCT.chemical },
   'fungicida-general': { motion: 'spray', props: ['sprayer'], tint: PRODUCT.fungicide },
   foliares: { motion: 'spray', props: ['sprayer'], tint: PRODUCT.foliar },
-  // Water through the drip tape (every emitter drips) while the worker notes
-  // the soil moisture on a clipboard.
-  'riego-humedad': { motion: 'note', props: ['clipboard', 'pencil'], drip: true },
+  // Registro de humedad: the worker notes the soil moisture on a clipboard. No
+  // drip: watering is its own action (riego).
+  'riego-humedad': { motion: 'note', props: ['clipboard', 'pencil'] },
   // Opens the valve and the drip tape waters; any enmiendas go in with the water.
   riego: { motion: 'valve', props: [], drip: true },
   fumigacion: { motion: 'spray', props: ['sprayer'], tint: PRODUCT.chemical },

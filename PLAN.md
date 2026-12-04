@@ -76,12 +76,11 @@ Que los ingenieros registren desde el celular **lo que se hizo hoy en cada lote*
 Se registran el día en que se hacen. **No cambian la fase** y en esta etapa no generan recordatorios.
 
 - Revisión de plagas y enfermedades
-- Aplicar químico (si la revisión lo indica)
-- Fungicida y enraizante (habitualmente los martes)
-- Foliares (habitualmente los viernes)
-- Riego y registro de humedad (interdiario)
-- Riego (en prueba con los ingenieros): con la casilla **Enmiendas** se anotan los productos que se mezclaron en el agua. Cada enmienda se elige primero por tipo (una categoría: Fungicida, Foliares…, que solo filtra la lista), luego el producto, la cantidad y la unidad. Se descuentan del stock del invernadero y cuentan en Costos como una aplicación, siempre «por sistema»
-- Fumigación (en prueba con los ingenieros): los productos fumigados, cada uno elegido por tipo (una categoría que solo filtra la lista), producto, cantidad y unidad. Descuentan stock y cuentan en Costos como una aplicación, siempre «fumigación». Si Riego y Fumigación convencen, reemplazan a Aplicar químico, Fungicida y enraizante y Foliares, que se desactivan en Plantilla (sus registros quedan en el historial)
+- Riego: con la casilla **Enmiendas** se anotan los productos que se mezclaron en el agua. Cada enmienda se elige primero por tipo (una categoría: Fungicida, Foliares…, que solo filtra la lista), luego el producto, la cantidad y la unidad. Se descuentan del stock del invernadero y cuentan en Costos como una aplicación, siempre «por sistema»
+- Fumigación: los productos fumigados, cada uno elegido por tipo (una categoría que solo filtra la lista), producto, cantidad y unidad. Descuentan stock y cuentan en Costos como una aplicación, siempre «fumigación»
+- Registro de humedad (interdiario): antes «Riego y registro de humedad», hasta que el riego tuvo su propia acción
+
+Riego y Fumigación reemplazan a Aplicar químico, Fungicida y enraizante y Foliares, que ya no están en el seed. Donde ya existían se desactivan en Plantilla; sus registros quedan en el historial.
 - Control de calidad
 - Limpiar la planta (diario o interdiario, desde Crecimiento): se le sacan las hojas viejas de abajo, que no la dejan crecer bien. En la vista 3D, en un lote en Producción las plantas se ven altas y con fruto; en las otras fases, como en Crecimiento
 
@@ -181,7 +180,7 @@ Un registro **no se borra**: se anula, para que quede constancia de que se hizo 
 | Administración | Web (solo admin) | Fases y acciones de la plantilla, lotes |
 | Productos e inventario | Web (admin e ingenieros; precios y costos solo admin) | Catálogo, stock, historial, ingresos, ajustes y costos (§14) |
 
-- **Acciones generales de hoy:** las acciones sin fase (generales y "Otra acción" sin fase) no cambian la fase (§7). Si hay alguna registrada hoy, la vista general, la vista del lote y el recuadro de la vista 3D la muestran bajo la fase ("Hoy: Riego y control de humedad"). Las tres muestran las 3 más recientes, en lista, y "+N más" si hay más. Al día siguiente deja de mostrarse. El "Último" de la vista general y del recuadro 3D es la última acción con fase, así que no repite la acción general.
+- **Acciones generales de hoy:** las acciones sin fase (generales y "Otra acción" sin fase) no cambian la fase (§7). Si hay alguna registrada hoy, la vista general, la vista del lote y el recuadro de la vista 3D la muestran bajo la fase ("Hoy: Riego"). Las tres muestran las 3 más recientes, en lista, y "+N más" si hay más. Al día siguiente deja de mostrarse. El "Último" de la vista general y del recuadro 3D es la última acción con fase, así que no repite la acción general.
 
 ### Administración (etapa 1)
 
@@ -231,7 +230,7 @@ Página `/admin/map` (pestaña "Vista 3D"), solo para el admin, hecha con three.
     - echar guano
     - tender: deja la cinta o el plástico en el lote
     - fumigar: mochila del color del producto, con lanza, manguera y rocío que sale de la boquilla
-    - regar por la cinta: abre la válvula y gotean todos los goteros; con bidón rojo en el nematicida por riego. En "Riego y control de humedad" (general) gotea la cinta mientras el trabajador anota en una libreta. En Limpieza del campo y Preparación del suelo (o sin registros) todavía no hay cinta, así que no se dibujan gotas y solo se ve al trabajador anotando
+    - regar por la cinta: abre la válvula y gotean todos los goteros; con bidón rojo en el nematicida por riego. En "Riego" (general) se abre la válvula y gotea la cinta; en "Registro de humedad" (general) el trabajador solo anota en una libreta, sin goteo. En Limpieza del campo y Preparación del suelo (o sin registros) todavía no hay cinta, así que no se dibujan gotas y solo se ve al trabajador anotando
     - trasplantar
     - cargar
     - tutorar o limpiar
