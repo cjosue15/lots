@@ -1,4 +1,4 @@
-import { FERTILIZER_RESULTS } from './action.model';
+import { FERTILIZER_RESULTS, SPRAYERS } from './action.model';
 import type { ActionLog, ApplicationMethod, ApplicationProduct, DoseUnit } from './lot.model';
 
 /**
@@ -9,6 +9,7 @@ export const DETAIL_LABELS: Record<string, string> = {
   product: 'Producto',
   dose: 'Dosis',
   method: 'Forma de aplicación',
+  sprayer: 'Tipo de aplicación',
   humidity: 'Humedad',
   result: 'Resultado',
   chemicalApplied: '¿Se aplicó químico?',
@@ -78,6 +79,7 @@ export function describeDetailValue(key: string, details: Record<string, unknown
   const value = details[key];
   if (key === 'dose') return describeDose(details);
   if (key === 'method') return APPLICATION_METHODS[value as ApplicationMethod] ?? null;
+  if (key === 'sprayer') return SPRAYERS[value as keyof typeof SPRAYERS] ?? null;
   if (key === 'chemicalApplied') {
     return typeof value === 'boolean' ? (value ? 'Sí' : 'No') : null;
   }

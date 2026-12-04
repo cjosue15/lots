@@ -30,6 +30,12 @@ export interface CreateActionLog {
   notes?: string;
 }
 
+/** What a fumigación was sprayed with (SPRAY logs, `details.sprayer`). */
+export const SPRAYERS = {
+  BACKPACK: 'Mochila',
+  MOTOR: 'Motor',
+} as const;
+
 export const FERTILIZER_RESULTS = {
   WORKED: 'Funcionó bien',
   CHANGE: 'Hay que cambiarlo',

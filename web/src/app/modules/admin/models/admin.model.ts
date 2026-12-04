@@ -47,7 +47,7 @@ export const DETAIL_TYPE_LABELS: Record<DetailType, string> = {
   NONE: 'Sin campos extra',
   APPLICATION: 'Aplicación: producto y dosis',
   IRRIGATION: 'Riego: humedad',
-  IRRIGATION_MIX: 'Riego: enmiendas (productos mezclados)',
+  IRRIGATION_MIX: 'Riego: con productos (opcional)',
   SPRAY: 'Fumigación: tipo y producto',
   PEST_CHECK: 'Revisión de plagas: resultado y químico',
   FERTILIZER_EVAL: 'Evaluación de fertilizante: resultado',

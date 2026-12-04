@@ -81,16 +81,16 @@ export function readProduct(group: ProductForm): ProductInput | null {
     @let n = index() + 1;
     @let id = 'product-' + index();
     <fieldset [formGroup]="group()" class="rounded-lg border bg-card p-3">
-      <legend class="sr-only">{{ noun() }} {{ n }}</legend>
+      <legend class="sr-only">Producto {{ n }}</legend>
       <div class="mb-3 flex min-h-8 items-center justify-between gap-2">
-        <span class="text-sm font-medium" aria-hidden="true">{{ noun() }} {{ n }}</span>
+        <span class="text-sm font-medium" aria-hidden="true">Producto {{ n }}</span>
         @if (removable()) {
           <button
             hlmBtn
             type="button"
             variant="ghost"
             size="icon-sm"
-            [attr.aria-label]="'Quitar ' + noun().toLowerCase() + ' ' + n"
+            [attr.aria-label]="'Quitar producto ' + n"
             (click)="remove.emit()"
           >
             <ng-icon name="lucideTrash2" size="16" aria-hidden="true" />
@@ -239,7 +239,6 @@ export class ProductFieldsComponent {
   readonly mode = input<'application' | 'amendment' | 'spray'>('application');
   readonly remove = output<void>();
 
-  protected readonly noun = computed(() => (this.mode() === 'amendment' ? 'Enmienda' : 'Producto'));
   protected readonly byType = computed(() => this.mode() !== 'application');
   /** Category id the product list is narrowed to; '' for all. */
   protected readonly category = signal('');

@@ -112,6 +112,26 @@
                 <hlm-field-error validator="required">Elige la fecha.</hlm-field-error>
               </hlm-field>
 
+              @if (detailType() === 'SPRAY') {
+                <!-- Required, and one for the whole log: not with the optional details. -->
+                <hlm-field>
+                  <label hlmFieldLabel for="log-sprayer">Tipo de aplicación</label>
+                  <hlm-select formControlName="sprayer" [itemToString]="sprayerLabel">
+                    <hlm-select-trigger buttonId="log-sprayer" class="w-full">
+                      <hlm-select-value placeholder="Elige mochila o motor" />
+                    </hlm-select-trigger>
+                    <hlm-select-content *hlmSelectPortal>
+                      @for (option of sprayers; track option[0]) {
+                        <hlm-select-item [value]="option[0]">{{ option[1] }}</hlm-select-item>
+                      }
+                    </hlm-select-content>
+                  </hlm-select>
+                  <hlm-field-error validator="required"
+                    >Elige el tipo de aplicación.</hlm-field-error
+                  >
+                </hlm-field>
+              }
+
               @if (detailType() !== 'NONE') {
                 <!-- Extra fields of the selected action (all optional) -->
                 <div
@@ -160,7 +180,7 @@
                               class="size-5 rounded accent-primary"
                               aria-describedby="log-amendments-hint"
                             />
-                            Enmiendas
+                            Con productos
                           </label>
                           <p id="log-amendments-hint" class="-mt-2 text-sm text-muted-foreground">
                             Márcalo si el agua llevó productos. Se descuentan del stock del
@@ -190,7 +210,7 @@
                               (click)="addProduct()"
                             >
                               <ng-icon name="lucidePlus" size="16" aria-hidden="true" />
-                              Agregar enmienda
+                              Agregar producto
                             </button>
                           }
                         </div>

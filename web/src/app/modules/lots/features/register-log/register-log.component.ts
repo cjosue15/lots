@@ -21,6 +21,7 @@ import {
   type ActionTemplate,
   type CreateActionLog,
   FERTILIZER_RESULTS,
+  SPRAYERS,
   type ProductInput,
   type TemplateAction,
   type UpdateActionLog,
@@ -120,6 +121,8 @@ export class RegisterLogComponent {
     humidity: [''],
     /** IRRIGATION_MIX: products were mixed into the water. */
     amendments: [false],
+    /** SPRAY: BACKPACK or MOTOR, for the whole log; required there (checked on submit). */
+    sprayer: [''],
     result: [''],
     chemicalApplied: [''],
     fertilizerResult: [''],
@@ -157,6 +160,9 @@ export class RegisterLogComponent {
   protected readonly humidityLabel = (value: string) => value;
   protected readonly yesNoLabel = (value: string) =>
     value === 'yes' ? 'Sí' : value === 'no' ? 'No' : '';
+  protected readonly sprayers = Object.entries(SPRAYERS);
+  protected readonly sprayerLabel = (value: string) =>
+    SPRAYERS[value as keyof typeof SPRAYERS] ?? '';
   protected readonly fertilizerLabel = (value: string) =>
     FERTILIZER_RESULTS[value as keyof typeof FERTILIZER_RESULTS] ?? '';
 
@@ -184,6 +190,9 @@ export class RegisterLogComponent {
     const value = this.form.getRawValue();
     if (this.isOther() && !value.otherName.trim()) {
       this.form.controls.otherName.setErrors({ required: true });
+    }
+    if (this.detailType() === 'SPRAY' && !value.sprayer) {
+      this.form.controls.sprayer.setErrors({ required: true });
     }
     // Also flags rows with a quantity or a method but no product.
     const products = this.readProducts();
@@ -261,6 +270,7 @@ export class RegisterLogComponent {
       date: log.date,
       humidity: text('humidity'),
       amendments: log.detailType === 'IRRIGATION_MIX' && log.products.length > 0,
+      sprayer: log.detailType === 'SPRAY' ? text('sprayer') : '',
       result: log.detailType === 'PEST_CHECK' ? text('result') : '',
       chemicalApplied: typeof chemical === 'boolean' ? (chemical ? 'yes' : 'no') : '',
       fertilizerResult: log.detailType === 'FERTILIZER_EVAL' ? text('result') : '',
@@ -305,7 +315,7 @@ export class RegisterLogComponent {
       .filter((p): p is ProductInput => p !== null);
   }
 
-  /** APPLICATION and SPRAY always; a riego only with «Enmiendas» checked. */
+  /** APPLICATION and SPRAY always; a riego only with «Con productos» checked. */
   private takesProducts(): boolean {
     const type = this.detailType();
     return (
@@ -353,6 +363,9 @@ export class RegisterLogComponent {
     switch (this.detailType()) {
       case 'IRRIGATION':
         details['humidity'] = v.humidity;
+        break;
+      case 'SPRAY':
+        if (v.sprayer) details['sprayer'] = v.sprayer;
         break;
       case 'PEST_CHECK':
         details['result'] = v.result;
