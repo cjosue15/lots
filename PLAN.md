@@ -80,6 +80,8 @@ Se registran el día en que se hacen. **No cambian la fase** y en esta etapa no 
 - Fungicida y enraizante (habitualmente los martes)
 - Foliares (habitualmente los viernes)
 - Riego y registro de humedad (interdiario)
+- Riego (en prueba con los ingenieros): con la casilla **Enmiendas** se anotan los productos que se mezclaron en el agua. Cada enmienda se elige primero por tipo (una categoría: Fungicida, Foliares…, que solo filtra la lista), luego el producto, la cantidad y la unidad. Se descuentan del stock del invernadero y cuentan en Costos como una aplicación, siempre «por sistema»
+- Fumigación (en prueba con los ingenieros): los productos fumigados, cada uno elegido por tipo (una categoría que solo filtra la lista), producto, cantidad y unidad. Descuentan stock y cuentan en Costos como una aplicación, siempre «fumigación». Si Riego y Fumigación convencen, reemplazan a Aplicar químico, Fungicida y enraizante y Foliares, que se desactivan en Plantilla (sus registros quedan en el historial)
 - Control de calidad
 - Limpiar la planta (diario o interdiario, desde Crecimiento): se le sacan las hojas viejas de abajo, que no la dejan crecer bien. En la vista 3D, en un lote en Producción las plantas se ven altas y con fruto; en las otras fases, como en Crecimiento
 
@@ -113,6 +115,8 @@ Se abre desde la vista del lote, con el lote y su ciclo activo ya seleccionados.
    |---|---|
    | `aplicacion` (nematicida, fungicida, enraizante, foliares, fertilizantes, químico) | Producto (texto) · Dosis (número) con unidad: Mililitros o Miligramos · Forma de aplicación: Por sistema o Fumigación |
    | `riego` | Humedad (texto libre) |
+   | `riego_enmiendas` (`IRRIGATION_MIX`) | Enmiendas (sí/no) · si sí, productos como en `aplicacion`, con un filtro de tipo por categoría y siempre por sistema |
+   | `fumigacion` (`SPRAY`) | Productos como en `aplicacion`, con un filtro de tipo por categoría y siempre por fumigación |
    | `plagas` | Resultado (texto) · ¿Se aplicó químico? (sí/no) |
    | `eval_fertilizante` | Resultado: funcionó bien / hay que cambiarlo |
    | `ninguno` | — |
