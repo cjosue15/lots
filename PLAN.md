@@ -76,8 +76,8 @@ Que los ingenieros registren desde el celular **lo que se hizo hoy en cada lote*
 Se registran el día en que se hacen. **No cambian la fase** y en esta etapa no generan recordatorios.
 
 - Revisión de plagas y enfermedades
-- Riego: con la casilla **Enmiendas** se anotan los productos que se mezclaron en el agua. Cada enmienda se elige primero por tipo (una categoría: Fungicida, Foliares…, que solo filtra la lista), luego el producto, la cantidad y la unidad. Se descuentan del stock del invernadero y cuentan en Costos como una aplicación, siempre «por sistema»
-- Fumigación: los productos fumigados, cada uno elegido por tipo (una categoría que solo filtra la lista), producto, cantidad y unidad. Descuentan stock y cuentan en Costos como una aplicación, siempre «fumigación»
+- Riego: con la casilla **Con productos** se anotan los productos que se mezclaron en el agua (las enmiendas). Cada uno se elige primero por tipo (una categoría: Fungicida, Foliares…, que solo filtra la lista), luego el producto, la cantidad y la unidad. Se descuentan del stock del invernadero y cuentan en Costos como una aplicación, siempre «por sistema»
+- Fumigación: el tipo de aplicación (Mochila o Motor, uno para todo el registro y obligatorio) y los productos fumigados, cada uno elegido por tipo (una categoría que solo filtra la lista), producto, cantidad y unidad. Descuentan stock y cuentan en Costos como una aplicación, siempre «fumigación»
 - Registro de humedad (interdiario): antes «Riego y registro de humedad», hasta que el riego tuvo su propia acción
 
 Riego y Fumigación reemplazan a Aplicar químico, Fungicida y enraizante y Foliares, que ya no están en el seed. Donde ya existían se desactivan en Plantilla; sus registros quedan en el historial.
@@ -108,14 +108,14 @@ Se abre desde la vista del lote, con el lote y su ciclo activo ya seleccionados.
 
 1. **Acción:** lista agrupada por fase, más las acciones generales y **"Otra acción"** (texto libre y fase opcional).
 2. **Fecha:** hoy por defecto, editable.
-3. **Campos extra según la acción.** Son **todos opcionales**: la API solo valida su tipo de dato (texto, sí/no o una de las opciones), nunca exige que se llenen.
+3. **Campos extra según la acción.** Son **todos opcionales**: la API solo valida su tipo de dato (texto, sí/no o una de las opciones), nunca exige que se llenen. La única excepción es el **tipo de aplicación** de Fumigación, que es obligatorio y va debajo de la fecha, fuera de los detalles.
 
    | Tipo de detalle | Campos |
    |---|---|
    | `aplicacion` (nematicida, fungicida, enraizante, foliares, fertilizantes, químico) | Producto (texto) · Dosis (número) con unidad: Mililitros o Miligramos · Forma de aplicación: Por sistema o Fumigación |
    | `riego` | Humedad (texto libre) |
-   | `riego_enmiendas` (`IRRIGATION_MIX`) | Enmiendas (sí/no) · si sí, productos como en `aplicacion`, con un filtro de tipo por categoría y siempre por sistema |
-   | `fumigacion` (`SPRAY`) | Productos como en `aplicacion`, con un filtro de tipo por categoría y siempre por fumigación |
+   | `riego_enmiendas` (`IRRIGATION_MIX`) | Con productos (sí/no) · si sí, productos como en `aplicacion`, con un filtro de tipo por categoría y siempre por sistema |
+   | `fumigacion` (`SPRAY`) | Tipo de aplicación (**obligatorio**), uno para todo el registro: Mochila o Motor · productos como en `aplicacion`, con un filtro de tipo por categoría y siempre por fumigación |
    | `plagas` | Resultado (texto) · ¿Se aplicó químico? (sí/no) |
    | `eval_fertilizante` | Resultado: funcionó bien / hay que cambiarlo |
    | `ninguno` | — |
