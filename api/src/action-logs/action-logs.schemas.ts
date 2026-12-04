@@ -3,9 +3,9 @@ import { ApplicationMethod, DetailType, DoseUnit } from '../generated/prisma/cli
 import { daySchema, optionalText } from '../common/schemas.js';
 
 /**
- * Extra fields per action detail type (PLAN §8). All optional: only the data
- * type is checked. Unknown keys are dropped. APPLICATION, IRRIGATION_MIX and
- * SPRAY keep their products in `products` (ActionLogProduct), not here.
+ * Extra fields per action detail type (PLAN §8). All optional but SPRAY's
+ * sprayer: otherwise only the data type is checked. Unknown keys are dropped.
+ * APPLICATION, IRRIGATION_MIX and SPRAY keep their products in `products` (ActionLogProduct), not here.
  */
 export const detailSchemas = {
   [DetailType.NONE]: z.object({}),
@@ -14,7 +14,10 @@ export const detailSchemas = {
     humidity: optionalText(100),
   }),
   [DetailType.IRRIGATION_MIX]: z.object({}),
-  [DetailType.SPRAY]: z.object({}),
+  [DetailType.SPRAY]: z.object({
+    /** What it was sprayed with, for the whole log: backpack or motor sprayer. Required. */
+    sprayer: z.enum(['BACKPACK', 'MOTOR'], { error: 'Elige el tipo de aplicación: mochila o motor' }),
+  }),
   [DetailType.PEST_CHECK]: z.object({
     result: optionalText(500),
     chemicalApplied: z.boolean().optional(),

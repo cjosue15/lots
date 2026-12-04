@@ -296,15 +296,15 @@ export class ActionLogsService {
     };
   }
 
-  /** Validates extra fields; stores `null` when nothing was filled. */
+  /**
+   * Validates extra fields; stores `null` when nothing was filled. Missing
+   * details are checked as `{}`, so a required one (SPRAY's sprayer) still fails.
+   */
   private parseDetails(
     type: DetailType,
     input: Record<string, unknown> | null | undefined,
   ): Prisma.JsonObject | null {
-    if (!input) {
-      return null;
-    }
-    const result = detailSchemas[type].safeParse(input);
+    const result = detailSchemas[type].safeParse(input ?? {});
     if (!result.success) {
       throw new BadRequestException(result.error.issues.map((issue) => issue.message));
     }
