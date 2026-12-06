@@ -47,6 +47,87 @@
             {{ voided.user?.displayName ?? 'Usuario eliminado' }}, {{ formatDateTime(voided.at) }}
           </p>
           <p class="mt-1 text-muted-foreground">No cuenta para la fase ni para el stock.</p>
+
+          @if (log.canRestore) {
+            <hlm-alert-dialog>
+              <button
+                hlmAlertDialogTrigger
+                hlmBtn
+                variant="outline"
+                class="mt-3 h-11 w-full text-base sm:w-auto"
+                (click)="loadRestorePreview()"
+              >
+                <ng-icon name="lucideRotateCcw" size="16" aria-hidden="true" />
+                Restaurar registro
+              </button>
+              <hlm-alert-dialog-content *hlmAlertDialogPortal="let ctx">
+                <hlm-alert-dialog-header>
+                  <h2 hlmAlertDialogTitle>¿Restaurar "{{ log.name }}"?</h2>
+                  <p hlmAlertDialogDescription>
+                    Vuelve a contar para la fase del lote.
+                    @if (log.products.length) {
+                      Sus productos se descuentan otra vez del stock.
+                    }
+                    La anulación queda en el historial de cambios.
+                  </p>
+                </hlm-alert-dialog-header>
+                @if (loadingPreview()) {
+                  <p class="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+                    <hlm-spinner aria-hidden="true" />
+                    Revisando el stock…
+                  </p>
+                } @else if (restorePreview(); as preview) {
+                  @if (preview.shortages.length) {
+                    <div
+                      role="status"
+                      class="flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm"
+                    >
+                      <ng-icon
+                        name="lucideTriangleAlert"
+                        size="18"
+                        class="mt-0.5 shrink-0 text-destructive"
+                        aria-hidden="true"
+                      />
+                      <div>
+                        <p class="font-medium">
+                          Quedará stock negativo en {{ preview.greenhouse }}
+                        </p>
+                        <ul class="mt-1">
+                          @for (item of preview.shortages; track item.productId) {
+                            <li>
+                              {{ item.product }}: {{ formatAmount(item.stock, item.unit) }}
+                              <span class="sr-only">pasará a</span>
+                              <span aria-hidden="true">→</span>
+                              <strong class="font-medium">{{
+                                formatAmount(item.after, item.unit)
+                              }}</strong>
+                            </li>
+                          }
+                        </ul>
+                        <p class="mt-1 text-muted-foreground">
+                          Puedes restaurarlo igual. El negativo avisa que falta registrar un
+                          ingreso.
+                        </p>
+                      </div>
+                    </div>
+                  }
+                }
+                <hlm-alert-dialog-footer>
+                  <button hlmAlertDialogCancel [disabled]="restoring()">Cancelar</button>
+                  <button
+                    hlmBtn
+                    [disabled]="restoring() || loadingPreview()"
+                    (click)="restoreLog(ctx.close)"
+                  >
+                    @if (restoring()) {
+                      <hlm-spinner aria-label="Restaurando" />
+                    }
+                    Restaurar registro
+                  </button>
+                </hlm-alert-dialog-footer>
+              </hlm-alert-dialog-content>
+            </hlm-alert-dialog>
+          }
         </div>
       }
 
@@ -112,7 +193,7 @@
                   @if (log.products.length) {
                     Sus productos vuelven al stock.
                   }
-                  No se puede deshacer.
+                  Se puede restaurar después.
                 </p>
               </hlm-alert-dialog-header>
               <div class="grid gap-2">

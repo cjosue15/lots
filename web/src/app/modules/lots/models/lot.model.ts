@@ -70,6 +70,8 @@ export interface ActionLog {
   voided: { at: string; reason: string; user: { id: string; displayName: string } | null } | null;
   /** Edit and void; false once voided. */
   canEdit: boolean;
+  /** Undo the void; only while voided, for the same people as canEdit. */
+  canRestore: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -94,7 +96,29 @@ export interface LotRef {
   greenhouse: { id: string; name: string };
 }
 
-export type ChangedField = 'name' | 'phase' | 'date' | 'details' | 'products' | 'notes';
+export type ChangedField = 'name' | 'phase' | 'date' | 'details' | 'products' | 'notes' | 'voided';
+
+/** What restoring a voided log would leave below zero (PLAN §9). */
+export interface RestorePreview {
+  /** The lot's greenhouse, where the stock is taken from. */
+  greenhouse: string;
+  shortages: {
+    productId: string;
+    product: string;
+    unit: DoseUnit;
+    /** Now, in the product's unit. */
+    stock: number;
+    /** After restoring; always below zero. */
+    after: number;
+  }[];
+}
+
+/** The void a restore undid, as the history keeps it (PLAN §9). */
+export interface VoidSnapshot {
+  at: string;
+  reason: string;
+  user: string | null;
+}
 
 export interface FieldChange {
   field: ChangedField;

@@ -9,6 +9,7 @@ import type {
   CycleDetail,
   LotDetail,
   LotSummary,
+  RestorePreview,
 } from '../models/lot.model';
 import type { CatalogProduct } from '../models/product.model';
 
@@ -69,6 +70,16 @@ export class LotsService {
   /** Voids the log (PLAN §9): it stays crossed out and its products go back to stock. */
   voidLog(id: string, reason: string): Observable<ActionLog> {
     return this.http.post<ActionLog>(`${this.api}/logs/${id}/void`, { reason });
+  }
+
+  /** Products that restoring would leave with negative stock, to warn first. */
+  getRestorePreview(id: string): Observable<RestorePreview> {
+    return this.http.get<RestorePreview>(`${this.api}/logs/${id}/restore-preview`);
+  }
+
+  /** Undoes a void (PLAN §9): the log counts again and takes its products from stock. */
+  restoreLog(id: string): Observable<ActionLog> {
+    return this.http.post<ActionLog>(`${this.api}/logs/${id}/restore`, {});
   }
 
   getCycle(id: string): Observable<CycleDetail> {

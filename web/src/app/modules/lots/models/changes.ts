@@ -1,6 +1,6 @@
-import { formatDay } from '../../../shared/peru-date';
+import { formatDateTime, formatDay } from '../../../shared/peru-date';
 import { DETAIL_LABELS, describeDetailValue, describeProduct } from './details';
-import type { ApplicationProduct, ChangedField, FieldChange } from './lot.model';
+import type { ApplicationProduct, ChangedField, FieldChange, VoidSnapshot } from './lot.model';
 
 export const FIELD_LABELS: Record<ChangedField, string> = {
   name: 'Acción',
@@ -9,6 +9,7 @@ export const FIELD_LABELS: Record<ChangedField, string> = {
   details: 'Detalles',
   products: 'Productos',
   notes: 'Notas',
+  voided: 'Estado',
 };
 
 /** Readable value of one side of a change; empty values get a placeholder. */
@@ -38,6 +39,7 @@ export function describeChange(fields: FieldChange[]): ChangeLine[] {
   return fields.flatMap(({ field, before, after }) => {
     if (field === 'details') return describeDetailsChange(before, after);
     if (field === 'products') return [describeProductsChange(before, after)];
+    if (field === 'voided') return [describeVoidChange(before, after)];
     return [
       {
         label: FIELD_LABELS[field],
@@ -47,6 +49,21 @@ export function describeChange(fields: FieldChange[]): ChangeLine[] {
       },
     ];
   });
+}
+
+/** A restore: "Anulado por Ana, 27 nov 10:00 · Motivo: …" → "Restaurado". */
+function describeVoidChange(before: unknown, after: unknown): ChangeLine {
+  const describe = (value: unknown) => {
+    if (isEmpty(value)) return 'Restaurado';
+    const { at, reason, user } = value as VoidSnapshot;
+    return `Anulado por ${user ?? 'usuario eliminado'}, ${formatDateTime(at)} · Motivo: ${reason}`;
+  };
+  return {
+    label: FIELD_LABELS.voided,
+    before: describe(before),
+    after: describe(after),
+    wasEmpty: false,
+  };
 }
 
 /** The whole list on each side: "Bayfolan: 250 ml; Urea". */

@@ -52,4 +52,18 @@ describe('describeChange', () => {
       ]),
     ).toEqual([{ label: '¿Se aplicó químico?', before: 'Sí', after: 'No', wasEmpty: false }]);
   });
+
+  it('shows a restore as the void it undid', () => {
+    const [line] = describeChange([
+      {
+        field: 'voided',
+        before: { at: '2026-11-27T15:00:00.000Z', reason: 'Lote equivocado', user: 'Ana' },
+        after: null,
+      },
+    ]);
+    expect(line.label).toBe('Estado');
+    expect(line.before).toMatch(/^Anulado por Ana, .+ · Motivo: Lote equivocado$/);
+    expect(line.after).toBe('Restaurado');
+    expect(line.wasEmpty).toBe(false);
+  });
 });
