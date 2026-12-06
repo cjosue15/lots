@@ -40,7 +40,11 @@ Que los ingenieros registren desde el celular **lo que se hizo hoy en cada lote*
 ## 4. Usuarios y permisos
 
 - **4 ingenieros** y **1 administrador**.
-- Los ingenieros rotan dentro de cada invernadero, así que **todos ven y pueden registrar en todos los lotes**.
+- **Cada ingeniero ve solo sus invernaderos:** por ejemplo, Alonzo Bungalows, Héctor Carmen Alto y Wilmer El Dorado. Saúl, jefe de ingenieros, tiene los tres. Dentro de sus invernaderos rotan, así que ven y registran en todos los lotes de ellos. El administrador ve todos.
+  - **Dónde se asigna:** Administración → **«Accesos»** (solo admin). Se marca qué invernaderos ve cada correo, y se puede agregar un correo antes de que la persona entre por primera vez. Se guarda en nuestra base (`GreenhouseAccess`: correo + invernadero), no en Supabase, y se lee en cada petición, así que un cambio se aplica al instante.
+  - **Sin invernaderos asignados no ve nada:** una cuenta nueva no queda abierta por olvido.
+  - **Qué limita:** la vista general solo trae lotes de sus invernaderos. Abrir un lote, ciclo o registro de otro invernadero, o registrar, editar, anular o restaurar en él, responde 403. En el inventario el catálogo es compartido, pero el stock, el historial (kárdex), los ingresos, los ajustes y los mínimos se limitan a sus invernaderos.
+  - **Transferencias:** se envían desde un invernadero suyo hacia cualquier otro, aunque no lo vea. Solo se anulan desde el lado del origen.
 - Cada ingeniero **edita y anula solo los registros que él creó**. El administrador puede editar y anular todos (§9, "Anular un registro").
 - El responsable de un registro es siempre el ingeniero que inició sesión.
 - **Autenticación:** se usa el proyecto de Supabase `invernadero-auth`, que ya comparten las demás apps. El detalle está en §11.1.
