@@ -5,9 +5,11 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideChevronLeft, lucidePlus } from '@ng-icons/lucide';
+import { comboboxContainsFilter } from '@spartan-ng/brain/combobox';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
+import { HlmComboboxImports } from '@spartan-ng/helm/combobox';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
@@ -67,6 +69,7 @@ const WITH_PRODUCTS = new Set<DetailType>(['APPLICATION', 'IRRIGATION_MIX', 'SPR
     NgIcon,
     HlmButtonImports,
     HlmCardImports,
+    HlmComboboxImports,
     HlmFieldImports,
     HlmInputImports,
     HlmSelectImports,
@@ -147,6 +150,23 @@ export class RegisterLogComponent {
     }
     return map;
   });
+
+  /** Phase name of each phase action, so typing the phase finds its actions. */
+  private readonly phaseOfAction = computed(() => {
+    const map = new Map<string, string>();
+    for (const phase of this.data.value()?.template.phases ?? []) {
+      for (const action of phase.actions) {
+        map.set(action.id, phase.name);
+      }
+    }
+    return map;
+  });
+
+  /** Search an action by its name or its phase's name. */
+  protected readonly actionMatches = (id: string, query: string, collator: Intl.Collator) =>
+    comboboxContainsFilter(id, query, collator, (value: string) =>
+      [this.actionLabel(value), this.phaseOfAction().get(value) ?? ''].join(' '),
+    );
 
   /** Labels shown in the select triggers (the form stores ids). */
   protected readonly actionLabel = (id: string) =>

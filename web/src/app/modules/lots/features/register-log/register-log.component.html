@@ -40,31 +40,44 @@
             <hlm-field-group>
               <hlm-field>
                 <label hlmFieldLabel for="log-action">Acción</label>
-                <hlm-select formControlName="actionId" [itemToString]="actionLabel">
-                  <hlm-select-trigger buttonId="log-action" class="w-full">
-                    <hlm-select-value placeholder="Elige qué se hizo" />
-                  </hlm-select-trigger>
-                  <hlm-select-content *hlmSelectPortal class="max-h-80">
-                    @for (phase of data.template.phases; track phase.id) {
-                      <hlm-select-group>
-                        <hlm-select-label>{{ phase.order }}. {{ phase.name }}</hlm-select-label>
-                        @for (action of phase.actions; track action.id) {
-                          <hlm-select-item [value]="action.id">{{ action.name }}</hlm-select-item>
-                        }
-                      </hlm-select-group>
-                    }
-                    <hlm-select-group>
-                      <hlm-select-label>Acciones generales</hlm-select-label>
-                      @for (action of data.template.general; track action.id) {
-                        <hlm-select-item [value]="action.id">{{ action.name }}</hlm-select-item>
+                <hlm-combobox
+                  formControlName="actionId"
+                  [itemToString]="actionLabel"
+                  [filter]="actionMatches"
+                >
+                  <hlm-combobox-input
+                    inputId="log-action"
+                    placeholder="Busca qué se hizo"
+                    triggerAriaLabel="Ver acciones"
+                  />
+                  <hlm-combobox-content *hlmComboboxPortal>
+                    <hlm-combobox-empty>Ninguna acción coincide.</hlm-combobox-empty>
+                    <div hlmComboboxList aria-label="Acciones">
+                      @for (phase of data.template.phases; track phase.id) {
+                        <div hlmComboboxGroup>
+                          <div hlmComboboxLabel>{{ phase.order }}. {{ phase.name }}</div>
+                          @for (action of phase.actions; track action.id) {
+                            <hlm-combobox-item [value]="action.id">{{
+                              action.name
+                            }}</hlm-combobox-item>
+                          }
+                        </div>
                       }
-                    </hlm-select-group>
-                    <hlm-select-group>
-                      <hlm-select-label>Otra</hlm-select-label>
-                      <hlm-select-item [value]="OTHER">Otra acción</hlm-select-item>
-                    </hlm-select-group>
-                  </hlm-select-content>
-                </hlm-select>
+                      <div hlmComboboxGroup>
+                        <div hlmComboboxLabel>Acciones generales</div>
+                        @for (action of data.template.general; track action.id) {
+                          <hlm-combobox-item [value]="action.id">{{
+                            action.name
+                          }}</hlm-combobox-item>
+                        }
+                      </div>
+                      <div hlmComboboxGroup>
+                        <div hlmComboboxLabel>Otra</div>
+                        <hlm-combobox-item [value]="OTHER">Otra acción</hlm-combobox-item>
+                      </div>
+                    </div>
+                  </hlm-combobox-content>
+                </hlm-combobox>
                 @if (isEdit()) {
                   <p hlmFieldDescription>
                     La acción no se cambia. Si te equivocaste de acción, registra una nueva.
