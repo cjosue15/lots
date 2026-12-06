@@ -13,16 +13,13 @@
       aria-busy="true"
       aria-label="Cargando formulario"
     />
-  } @else if (data.error()) {
-    <section hlmCard class="mt-3">
-      <div hlmCardHeader>
-        <h1 hlmCardTitle>No se pudo cargar el formulario</h1>
-        <p hlmCardDescription>Revisa tu conexión y vuelve a intentarlo.</p>
-      </div>
-      <div hlmCardFooter>
-        <button hlmBtn variant="outline" (click)="data.reload()">Reintentar</button>
-      </div>
-    </section>
+  } @else if (data.error(); as error) {
+    <app-load-error
+      class="mt-3 block"
+      what="el formulario de este lote"
+      [error]="error"
+      (retry)="data.reload()"
+    />
   } @else if (data.value(); as data) {
     <section hlmCard class="mt-3 shadow-sm">
       <div hlmCardHeader>

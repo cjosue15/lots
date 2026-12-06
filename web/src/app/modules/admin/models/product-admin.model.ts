@@ -91,8 +91,10 @@ export interface ProductMovement {
 }
 
 export interface ProductDetail extends AdminProduct {
-  /** Newest first. */
+  /** Newest first; only those of the user's greenhouses. */
   movements: ProductMovement[];
+  /** Every greenhouse: a transfer may go to one the user doesn't see. */
+  transferDestinations: GreenhouseRef[];
 }
 
 export interface MinStockInput {

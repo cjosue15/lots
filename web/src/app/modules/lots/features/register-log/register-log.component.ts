@@ -39,6 +39,7 @@ import type {
 } from '../../models/lot.model';
 import type { CatalogProduct } from '../../models/product.model';
 import { LotsService } from '../../services/lots.service';
+import { LoadErrorComponent } from '../../../../shared/ui/load-error.component';
 
 /** Value of the "Otra acción" option in the action select. */
 const OTHER = 'other';
@@ -60,6 +61,7 @@ const WITH_PRODUCTS = new Set<DetailType>(['APPLICATION', 'IRRIGATION_MIX', 'SPR
 @Component({
   selector: 'app-register-log',
   imports: [
+    LoadErrorComponent,
     ReactiveFormsModule,
     RouterLink,
     NgIcon,

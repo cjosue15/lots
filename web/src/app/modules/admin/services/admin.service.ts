@@ -2,7 +2,12 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import type { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
-import type { ActionInput, AdminGreenhouse, AdminTemplate } from '../models/admin.model';
+import type {
+  ActionInput,
+  AdminAccess,
+  AdminGreenhouse,
+  AdminTemplate,
+} from '../models/admin.model';
 import type {
   AdminProducts,
   CostReport,
@@ -51,6 +56,16 @@ export class AdminService {
 
   updateLot(id: string, active: boolean): Observable<AdminGreenhouse[]> {
     return this.http.patch<AdminGreenhouse[]>(`${this.api}/lots/${id}`, { active });
+  }
+
+  /** Which greenhouses each engineer sees. */
+  getAccess(): Observable<AdminAccess> {
+    return this.http.get<AdminAccess>(`${this.api}/access`);
+  }
+
+  /** Replaces the person's greenhouses; an empty list removes them all. */
+  setAccess(email: string, greenhouseIds: string[]): Observable<AdminAccess> {
+    return this.http.put<AdminAccess>(`${this.api}/access`, { email, greenhouseIds });
   }
 
   getProducts(): Observable<AdminProducts> {

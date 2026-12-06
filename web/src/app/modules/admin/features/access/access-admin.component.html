@@ -1,0 +1,98 @@
+@if (access.isLoading() && !access.hasValue()) {
+  <div class="flex flex-col gap-3" aria-busy="true" aria-label="Cargando accesos">
+    <hlm-skeleton class="h-6 w-40" />
+    <hlm-skeleton class="h-32 w-full rounded-lg" />
+  </div>
+} @else if (access.error()) {
+  <div class="rounded-lg border bg-card p-4">
+    <p class="font-medium">No se pudieron cargar los accesos.</p>
+    <p class="mt-1 text-sm text-muted-foreground">Revisa tu conexión y vuelve a intentarlo.</p>
+    <button hlmBtn variant="outline" class="mt-4" (click)="access.reload()">Reintentar</button>
+  </div>
+} @else if (access.value(); as data) {
+  <p class="max-w-prose text-sm text-muted-foreground">
+    Cada ingeniero solo ve los lotes y el stock de los invernaderos marcados. Sin ninguno, no ve
+    nada. Los administradores ven todos, aunque no tengan marcas.
+  </p>
+
+  <ul class="mt-6 flex flex-col gap-2">
+    @for (person of data.people; track person.email) {
+      <li class="rounded-lg border bg-card px-4 py-3">
+        <p class="font-medium">{{ person.displayName ?? 'Aún no inicia sesión' }}</p>
+        <p class="text-sm break-all text-muted-foreground">{{ person.email }}</p>
+        <fieldset
+          class="mt-2 flex flex-wrap items-center gap-x-6"
+          [disabled]="busy() === person.email"
+          [attr.aria-label]="'Invernaderos de ' + (person.displayName ?? person.email)"
+        >
+          @for (greenhouse of data.greenhouses; track greenhouse.id) {
+            <label class="flex min-h-11 items-center gap-3 text-sm">
+              <input
+                type="checkbox"
+                class="size-5 rounded accent-primary"
+                [checked]="person.greenhouseIds.includes(greenhouse.id)"
+                (change)="toggle(person, greenhouse.id, $any($event.target).checked)"
+              />
+              {{ greenhouse.name }}
+            </label>
+          }
+          @if (busy() === person.email) {
+            <hlm-spinner class="size-4" aria-label="Guardando" />
+          }
+        </fieldset>
+        @if (!person.greenhouseIds.length) {
+          <p class="text-sm text-muted-foreground">No ve ningún invernadero.</p>
+        }
+      </li>
+    } @empty {
+      <li class="rounded-lg border bg-card p-4 text-sm text-muted-foreground">
+        Todavía no hay nadie. Agrega un correo abajo.
+      </li>
+    }
+  </ul>
+
+  <section class="mt-8" aria-labelledby="access-add">
+    <h2 id="access-add" class="px-1 text-lg font-semibold">Agregar un correo</h2>
+    <p class="mt-1 max-w-prose px-1 text-sm text-muted-foreground">
+      Para alguien que aún no inicia sesión. Cuando entre por primera vez, ya verá sus invernaderos.
+    </p>
+    <form class="mt-3 rounded-lg border bg-card px-4 py-3" novalidate (submit)="add($event)">
+      <fieldset [disabled]="busy() !== null">
+        <label hlmLabel for="access-email">Correo</label>
+        <input
+          hlmInput
+          id="access-email"
+          type="email"
+          autocomplete="off"
+          class="mt-1.5 w-full sm:max-w-sm"
+          placeholder="nombre@invernaderooroverde.com"
+          [value]="newEmail()"
+          (input)="newEmail.set($any($event.target).value)"
+          [attr.aria-invalid]="newError() ? true : null"
+          [attr.aria-describedby]="newError() ? 'access-error' : null"
+        />
+        <div
+          class="mt-2 flex flex-wrap items-center gap-x-6"
+          role="group"
+          aria-label="Invernaderos"
+        >
+          @for (greenhouse of data.greenhouses; track greenhouse.id) {
+            <label class="flex min-h-11 items-center gap-3 text-sm">
+              <input
+                type="checkbox"
+                class="size-5 rounded accent-primary"
+                [checked]="newIds().includes(greenhouse.id)"
+                (change)="toggleNew(greenhouse.id, $any($event.target).checked)"
+              />
+              {{ greenhouse.name }}
+            </label>
+          }
+        </div>
+        @if (newError(); as error) {
+          <p id="access-error" class="text-sm text-destructive" role="alert">{{ error }}</p>
+        }
+        <button hlmBtn type="submit" class="mt-3">Agregar</button>
+      </fieldset>
+    </form>
+  </section>
+}

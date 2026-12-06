@@ -22,10 +22,12 @@ import { DateFieldComponent } from '../../../../shared/ui/date-field.component';
 import { LogListComponent } from '../../components/log-list.component';
 import { PhaseBarComponent, TOTAL_PHASES } from '../../components/phase-bar.component';
 import { LotsService } from '../../services/lots.service';
+import { LoadErrorComponent } from '../../../../shared/ui/load-error.component';
 
 @Component({
   selector: 'app-lot-detail',
   imports: [
+    LoadErrorComponent,
     RouterLink,
     ReactiveFormsModule,
     NgIcon,

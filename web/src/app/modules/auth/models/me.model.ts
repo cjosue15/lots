@@ -7,6 +7,8 @@ export interface Me {
   email: string;
   displayName: string;
   role: AppRole;
+  /** Greenhouses the user sees; `null` = all (admins). */
+  greenhouseIds: string[] | null;
 }
 
 export const ROLE_LABELS: Record<AppRole, string> = {

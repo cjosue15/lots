@@ -11,11 +11,13 @@ import { PhaseBarComponent, TOTAL_PHASES } from '../../components/phase-bar.comp
 import { AuthService } from '../../../auth/services/auth.service';
 import { CycleCostComponent } from '../../../admin/features/costs/cycle-cost.component';
 import { LotsService } from '../../services/lots.service';
+import { LoadErrorComponent } from '../../../../shared/ui/load-error.component';
 
 /** A cycle of the lot's history (usually closed) with all its logs. */
 @Component({
   selector: 'app-cycle-detail',
   imports: [
+    LoadErrorComponent,
     RouterLink,
     NgIcon,
     HlmButtonImports,
@@ -33,14 +35,8 @@ import { LotsService } from '../../services/lots.service';
           <hlm-skeleton class="h-8 w-48" />
           <hlm-skeleton class="h-24 w-full rounded-lg" />
         </div>
-      } @else if (cycle.error()) {
-        <div class="rounded-lg border bg-card p-4">
-          <p class="font-medium">No se pudo cargar el ciclo.</p>
-          <p class="mt-1 text-sm text-muted-foreground">
-            Revisa tu conexión y vuelve a intentarlo.
-          </p>
-          <button hlmBtn variant="outline" class="mt-4" (click)="cycle.reload()">Reintentar</button>
-        </div>
+      } @else if (cycle.error(); as error) {
+        <app-load-error what="el ciclo" [error]="error" (retry)="cycle.reload()" />
       } @else if (cycle.value(); as cycle) {
         <a
           [routerLink]="['/lots', cycle.lot.id]"

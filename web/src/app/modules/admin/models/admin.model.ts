@@ -52,3 +52,16 @@ export const DETAIL_TYPE_LABELS: Record<DetailType, string> = {
   PEST_CHECK: 'Revisión de plagas: resultado y químico',
   FERTILIZER_EVAL: 'Evaluación de fertilizante: resultado',
 };
+
+/** Someone who signed in, or an email assigned before their first login (PLAN §4). */
+export interface AccessPerson {
+  email: string;
+  /** Null until they sign in for the first time. */
+  displayName: string | null;
+  greenhouseIds: string[];
+}
+
+export interface AdminAccess {
+  greenhouses: { id: string; name: string }[];
+  people: AccessPerson[];
+}

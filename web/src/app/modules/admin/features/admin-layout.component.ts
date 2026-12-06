@@ -46,6 +46,7 @@ export class AdminLayoutComponent {
       { path: 'products', label: 'Productos', adminOnly: false },
       { path: 'costs', label: 'Costos', adminOnly: true },
       { path: 'map', label: 'Vista 3D', adminOnly: true },
+      { path: 'access', label: 'Accesos', adminOnly: true },
     ].filter((tab) => this.isAdmin() || !tab.adminOnly),
   );
 }

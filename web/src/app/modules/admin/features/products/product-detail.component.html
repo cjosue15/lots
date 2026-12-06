@@ -299,34 +299,36 @@
                     <span>
                       {{ m.quantity < 0 ? 'Hacia ' + t.to.name : 'Desde ' + t.from.name }}
                     </span>
-                    <hlm-alert-dialog>
-                      <button
-                        hlmBtn
-                        hlmAlertDialogTrigger
-                        type="button"
-                        variant="link"
-                        size="sm"
-                        class="h-auto px-0 text-muted-foreground"
-                        [disabled]="busy()"
-                      >
-                        Anular
-                      </button>
-                      <hlm-alert-dialog-content *hlmAlertDialogPortal="let ctx">
-                        <hlm-alert-dialog-header>
-                          <h2 hlmAlertDialogTitle>¿Anular la transferencia?</h2>
-                          <p hlmAlertDialogDescription>
-                            {{ amount(p, m.quantity < 0 ? -m.quantity : m.quantity) }} vuelven de
-                            {{ t.to.name }} a {{ t.from.name }}. Se borran sus dos movimientos.
-                          </p>
-                        </hlm-alert-dialog-header>
-                        <hlm-alert-dialog-footer>
-                          <button hlmAlertDialogCancel>Cancelar</button>
-                          <button hlmAlertDialogAction (click)="ctx.close(); voidTransfer(p, m)">
-                            Anular transferencia
-                          </button>
-                        </hlm-alert-dialog-footer>
-                      </hlm-alert-dialog-content>
-                    </hlm-alert-dialog>
+                    @if (canVoidTransfer(t.from.id)) {
+                      <hlm-alert-dialog>
+                        <button
+                          hlmBtn
+                          hlmAlertDialogTrigger
+                          type="button"
+                          variant="link"
+                          size="sm"
+                          class="h-auto px-0 text-muted-foreground"
+                          [disabled]="busy()"
+                        >
+                          Anular
+                        </button>
+                        <hlm-alert-dialog-content *hlmAlertDialogPortal="let ctx">
+                          <hlm-alert-dialog-header>
+                            <h2 hlmAlertDialogTitle>¿Anular la transferencia?</h2>
+                            <p hlmAlertDialogDescription>
+                              {{ amount(p, m.quantity < 0 ? -m.quantity : m.quantity) }} vuelven de
+                              {{ t.to.name }} a {{ t.from.name }}. Se borran sus dos movimientos.
+                            </p>
+                          </hlm-alert-dialog-header>
+                          <hlm-alert-dialog-footer>
+                            <button hlmAlertDialogCancel>Cancelar</button>
+                            <button hlmAlertDialogAction (click)="ctx.close(); voidTransfer(p, m)">
+                              Anular transferencia
+                            </button>
+                          </hlm-alert-dialog-footer>
+                        </hlm-alert-dialog-content>
+                      </hlm-alert-dialog>
+                    }
                   </div>
                   @if (m.reason) {
                     <span class="block text-xs text-muted-foreground">{{ m.reason }}</span>

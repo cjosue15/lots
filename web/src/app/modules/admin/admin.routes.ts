@@ -66,6 +66,13 @@ export const adminRoutes: Routes = [
           ),
       },
       {
+        path: 'access',
+        canMatch: [adminGuard],
+        title: 'Accesos | Administración | Oro Verde',
+        loadComponent: () =>
+          import('./features/access/access-admin.component').then((m) => m.AccessAdminComponent),
+      },
+      {
         path: 'costs',
         canMatch: [adminGuard],
         title: 'Costos | Administración | Oro Verde',

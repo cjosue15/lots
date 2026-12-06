@@ -27,6 +27,12 @@ export class AuthService {
   readonly isAuthenticated = computed(() => this._me() !== null);
   readonly isAdmin = computed(() => this._me()?.role === 'admin');
 
+  /** Engineers only see their assigned greenhouses (PLAN §4). */
+  canSeeGreenhouse(id: string): boolean {
+    const ids = this._me()?.greenhouseIds;
+    return ids === null || ids === undefined || ids.includes(id);
+  }
+
   constructor() {
     // Keep the callback synchronous so it never blocks Supabase Auth.
     supabase.auth.onAuthStateChange((_event, session) => this.updateSession(session));

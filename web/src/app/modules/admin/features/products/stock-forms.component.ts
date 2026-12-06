@@ -369,15 +369,13 @@ export class StockAdjustFormComponent extends GreenhouseStockForm {
           </hlm-field>
           <hlm-field>
             <label hlmFieldLabel for="transfer-to">Hacia</label>
-            <hlm-select formControlName="toGreenhouseId" [itemToString]="greenhouseName">
+            <hlm-select formControlName="toGreenhouseId" [itemToString]="destinationName">
               <hlm-select-trigger buttonId="transfer-to" class="w-full">
                 <hlm-select-value placeholder="Elige uno" />
               </hlm-select-trigger>
               <hlm-select-content *hlmSelectPortal>
-                @for (s of destinations(); track s.greenhouse.id) {
-                  <hlm-select-item [value]="s.greenhouse.id">{{
-                    s.greenhouse.name
-                  }}</hlm-select-item>
+                @for (g of destinations(); track g.id) {
+                  <hlm-select-item [value]="g.id">{{ g.name }}</hlm-select-item>
                 }
               </hlm-select-content>
             </hlm-select>
@@ -463,10 +461,12 @@ export class StockTransferFormComponent extends GreenhouseStockForm {
     initialValue: '',
   });
 
-  /** Every greenhouse but the origin. */
+  /** Every greenhouse but the origin, also those the engineer doesn't see (PLAN §4). */
   protected readonly destinations = computed(() =>
-    this.product().greenhouses.filter((s) => s.greenhouse.id !== this.selected()?.greenhouse.id),
+    this.product().transferDestinations.filter((g) => g.id !== this.selected()?.greenhouse.id),
   );
+  protected readonly destinationName = (id: string) =>
+    this.product().transferDestinations.find((g) => g.id === id)?.name ?? '';
 
   /** Not before the initial count of either greenhouse. */
   protected readonly transferMinDate = computed(() => {
@@ -512,7 +512,7 @@ export class StockTransferFormComponent extends GreenhouseStockForm {
         }),
       );
       toast.success(
-        `${formatAmount(quantity!, product.unit)} de ${product.name} pasaron de ${this.greenhouseName(fromGreenhouseId)} a ${this.greenhouseName(toGreenhouseId)}`,
+        `${formatAmount(quantity!, product.unit)} de ${product.name} pasaron de ${this.greenhouseName(fromGreenhouseId)} a ${this.destinationName(toGreenhouseId)}`,
       );
       this.saved.emit(detail);
     } catch (error) {

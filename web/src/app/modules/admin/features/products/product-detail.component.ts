@@ -56,7 +56,10 @@ import {
 export class ProductDetailComponent {
   private readonly admin = inject(AdminService);
   /** Engineers see stock, never prices (PLAN §14). */
-  protected readonly isAdmin = inject(AuthService).isAdmin;
+  private readonly auth = inject(AuthService);
+  protected readonly isAdmin = this.auth.isAdmin;
+  /** A transfer is voided from its origin's side, like it was sent. */
+  protected readonly canVoidTransfer = (from: string) => this.auth.canSeeGreenhouse(from);
 
   /** Route param. */
   readonly id = input.required<string>();

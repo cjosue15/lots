@@ -24,10 +24,12 @@ import { describeChange } from '../../models/changes';
 import { describeLogDetails, formatAmount } from '../../models/details';
 import type { RestorePreview } from '../../models/lot.model';
 import { LotsService } from '../../services/lots.service';
+import { LoadErrorComponent } from '../../../../shared/ui/load-error.component';
 
 @Component({
   selector: 'app-log-detail',
   imports: [
+    LoadErrorComponent,
     RouterLink,
     NgIcon,
     HlmAlertDialogImports,
