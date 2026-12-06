@@ -11,8 +11,11 @@ import { APP_ROLES, type AppRole, type AuthUser } from './auth-user.js';
 
 export const APPLICATION_ID = 'lotes';
 
+/** What is cached per token: the greenhouses are read on every request. */
+type Identity = Omit<AuthUser, 'greenhouseIds'>;
+
 interface CacheEntry {
-  user: AuthUser;
+  user: Identity;
   /** JWT `exp` in milliseconds. */
   expiresAt: number;
 }
@@ -28,6 +31,9 @@ interface CacheEntry {
  * - Only granted access is cached: a 403 or a Supabase failure (503) is
  *   retried on the next request.
  *
+ * The greenhouses an engineer sees come from the local `GreenhouseAccess`
+ * on every request (one indexed query), so the admin's changes apply at once.
+ *
  * The query uses the user's own JWT and the publishable key, so RLS
  * (`memberships_read_own`) applies and the backend needs no secret key.
  */
@@ -36,7 +42,7 @@ export class ApplicationAccessService {
   private readonly url: URL;
   private readonly publishableKey: string;
   private readonly cache = new Map<string, CacheEntry>();
-  private readonly inFlight = new Map<string, Promise<AuthUser>>();
+  private readonly inFlight = new Map<string, Promise<Identity>>();
 
   constructor(
     config: ConfigService,
@@ -59,7 +65,7 @@ export class ApplicationAccessService {
 
     const cached = this.cache.get(key);
     if (cached && cached.expiresAt > now) {
-      return cached.user;
+      return this.withGreenhouses(cached.user);
     }
 
     let pending = this.inFlight.get(key);
@@ -75,10 +81,22 @@ export class ApplicationAccessService {
     if (exp) {
       this.cache.set(key, { user, expiresAt: exp * 1000 });
     }
-    return user;
+    return this.withGreenhouses(user);
   }
 
-  private async lookup(token: string, claims: UserClaims): Promise<AuthUser> {
+  /** Admins see every greenhouse; engineers, the ones assigned to their email. */
+  private async withGreenhouses(user: Identity): Promise<AuthUser> {
+    if (user.role === 'admin') {
+      return { ...user, greenhouseIds: null };
+    }
+    const rows = await this.prisma.greenhouseAccess.findMany({
+      where: { email: user.email.toLowerCase() },
+      select: { greenhouseId: true },
+    });
+    return { ...user, greenhouseIds: rows.map((row) => row.greenhouseId) };
+  }
+
+  private async lookup(token: string, claims: UserClaims): Promise<Identity> {
     const role = await this.fetchRole(token, claims.id);
     const email = claims.email ?? '';
     const displayName = this.displayName(claims);

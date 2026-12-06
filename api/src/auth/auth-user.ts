@@ -11,4 +11,9 @@ export interface AuthUser {
   displayName: string;
   /** From `application_memberships`, never stored locally. */
   role: AppRole;
+  /**
+   * Greenhouses the user sees (PLAN §4): `null` = all (admins). Read from
+   * `GreenhouseAccess` on every request, so a change applies at once.
+   */
+  greenhouseIds: string[] | null;
 }

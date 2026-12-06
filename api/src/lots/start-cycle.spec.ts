@@ -1,9 +1,13 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { LotsService } from './lots.service.js';
 
-const engineer = { id: 'u1', role: 'employee' } as AuthUser;
+const engineer = {
+  id: 'u1',
+  role: 'employee',
+  greenhouseIds: ['g1'],
+} as AuthUser;
 const active = {
   id: 'c1',
   number: 1,
@@ -13,7 +17,11 @@ const active = {
 
 function setup(laterLog: { id: string } | null) {
   const tx = {
-    lot: { findUnique: vi.fn().mockResolvedValue({ id: 'l1', active: true }) },
+    lot: {
+      findUnique: vi
+        .fn()
+        .mockResolvedValue({ id: 'l1', active: true, greenhouseId: 'g1' }),
+    },
     cycle: {
       findFirst: vi.fn().mockResolvedValue(active),
       update: vi.fn(),
@@ -63,5 +71,16 @@ describe('LotsService.startCycle with a start date', () => {
     await expect(
       service.startCycle('l1', '2999-01-01', engineer),
     ).rejects.toThrow('La fecha de inicio no puede ser posterior a hoy');
+  });
+
+  it('refuses a lot of a greenhouse the engineer does not see', async () => {
+    const { tx, service } = setup(null);
+    await expect(
+      service.startCycle('l1', '2026-11-10', {
+        ...engineer,
+        greenhouseIds: ['g2'],
+      }),
+    ).rejects.toThrow(ForbiddenException);
+    expect(tx.cycle.create).not.toHaveBeenCalled();
   });
 });

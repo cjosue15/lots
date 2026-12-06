@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Put } from '@nestjs/common';
 import { Roles } from '../auth/decorators/roles.decorator.js';
 import { uuidParam } from '../common/schemas.js';
 import {
@@ -10,12 +10,19 @@ import {
   moveActionSchema,
   type RenamePhase,
   renamePhaseSchema,
+  type SetAccess,
+  setAccessSchema,
   type UpdateAction,
   updateActionSchema,
   type UpdateLot,
   updateLotSchema,
 } from './admin.schemas.js';
-import { type AdminGreenhouse, AdminService, type AdminTemplate } from './admin.service.js';
+import {
+  type AdminAccess,
+  type AdminGreenhouse,
+  AdminService,
+  type AdminTemplate,
+} from './admin.service.js';
 
 /** Every mutation returns the whole updated list, so the screen just replaces it. */
 @Roles('admin')
@@ -73,5 +80,16 @@ export class AdminController {
     @Body({ schema: updateLotSchema }) body: UpdateLot,
   ): Promise<AdminGreenhouse[]> {
     return this.admin.updateLot(id, body);
+  }
+
+  /** Which greenhouses each engineer sees (PLAN §4). */
+  @Get('access')
+  access(): Promise<AdminAccess> {
+    return this.admin.access();
+  }
+
+  @Put('access')
+  setAccess(@Body({ schema: setAccessSchema }) body: SetAccess): Promise<AdminAccess> {
+    return this.admin.setAccess(body);
   }
 }

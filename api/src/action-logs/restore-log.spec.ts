@@ -5,8 +5,13 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 import type { ProductsService } from '../products/products.service.js';
 import { ActionLogsService } from './action-logs.service.js';
 
-const engineer = { id: 'u1', role: 'employee' } as AuthUser;
-const admin = { id: 'a1', role: 'admin' } as AuthUser;
+const engineer = { id: 'u1', role: 'employee', greenhouseIds: ['g1'] } as AuthUser;
+const admin = { id: 'a1', role: 'admin', greenhouseIds: null } as AuthUser;
+const notVoided = {
+  userId: 'u1',
+  voidedAt: null,
+  cycle: { lot: { greenhouse: { id: 'g1', name: 'Bungalows' } } },
+};
 const date = new Date('2026-11-20T00:00:00Z');
 
 const voidedLog = (userId = 'u1') => ({
@@ -44,7 +49,7 @@ const restoredRow = {
   _count: { changes: 1 },
 };
 
-function setup(log: ReturnType<typeof voidedLog> | { userId: string; voidedAt: null } | null) {
+function setup(log: ReturnType<typeof voidedLog> | typeof notVoided | null) {
   const prisma = {
     actionLog: {
       findUnique: vi.fn().mockResolvedValue(log),
@@ -124,8 +129,15 @@ describe('ActionLogsService.restore', () => {
     await expect(setup(voidedLog('u2')).service.restore('log1', admin)).resolves.toBeDefined();
   });
 
+  it('refuses a log of a greenhouse the engineer does not see', async () => {
+    const outsider = { ...engineer, greenhouseIds: ['g2'] };
+    await expect(setup(voidedLog()).service.restore('log1', outsider)).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
+
   it('refuses a log that is not voided', async () => {
-    const { service } = setup({ userId: 'u1', voidedAt: null });
+    const { service } = setup(notVoided);
     await expect(service.restore('log1', engineer)).rejects.toThrow(ConflictException);
   });
 
@@ -179,7 +191,7 @@ describe('ActionLogsService.restorePreview', () => {
       ForbiddenException,
     );
     await expect(
-      setup({ userId: 'u1', voidedAt: null }).service.restorePreview('log1', engineer),
+      setup(notVoided).service.restorePreview('log1', engineer),
     ).rejects.toThrow(ConflictException);
   });
 });

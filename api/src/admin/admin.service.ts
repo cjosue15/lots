@@ -5,6 +5,7 @@ import type {
   CreateAction,
   CreateLot,
   MoveAction,
+  SetAccess,
   UpdateAction,
   UpdateLot,
 } from './admin.schemas.js';
@@ -38,6 +39,20 @@ export interface AdminGreenhouse {
   id: string;
   name: string;
   lots: AdminLot[];
+}
+
+/** Someone who signed in, or an email assigned before their first login. */
+export interface AccessPerson {
+  email: string;
+  /** Null until they sign in for the first time. */
+  displayName: string | null;
+  greenhouseIds: string[];
+}
+
+export interface AdminAccess {
+  greenhouses: { id: string; name: string }[];
+  /** By name, then email. */
+  people: AccessPerson[];
 }
 
 const actionSelect = {
@@ -186,6 +201,55 @@ export class AdminService {
     if (!lot) throw new NotFoundException('El lote no existe');
     await this.prisma.lot.update({ where: { id }, data: { active } });
     return this.lots();
+  }
+
+  /** Who sees which greenhouse (PLAN §4). Admins see all of them regardless. */
+  async access(): Promise<AdminAccess> {
+    const [greenhouses, users, rows] = await Promise.all([
+      this.prisma.greenhouse.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }),
+      this.prisma.user.findMany({ select: { email: true, displayName: true } }),
+      this.prisma.greenhouseAccess.findMany({ select: { email: true, greenhouseId: true } }),
+    ]);
+    const people = new Map<string, AccessPerson>();
+    const person = (email: string) => {
+      const key = email.toLowerCase();
+      let entry = people.get(key);
+      if (!entry) {
+        entry = { email: key, displayName: null, greenhouseIds: [] };
+        people.set(key, entry);
+      }
+      return entry;
+    };
+    for (const user of users) {
+      if (user.email) person(user.email).displayName = user.displayName;
+    }
+    for (const row of rows) person(row.email).greenhouseIds.push(row.greenhouseId);
+    // In the greenhouses' order, so the screen shows them consistently.
+    const order = new Map(greenhouses.map((g, i) => [g.id, i]));
+    for (const entry of people.values()) {
+      entry.greenhouseIds.sort((a, b) => order.get(a)! - order.get(b)!);
+    }
+    const label = (p: AccessPerson) => p.displayName ?? p.email;
+    return {
+      greenhouses,
+      people: [...people.values()].sort(
+        (a, b) => label(a).localeCompare(label(b), 'es') || a.email.localeCompare(b.email),
+      ),
+    };
+  }
+
+  /** Replaces the person's greenhouses; it applies on their next request. */
+  async setAccess({ email, greenhouseIds }: SetAccess): Promise<AdminAccess> {
+    const ids = [...new Set(greenhouseIds)];
+    const found = await this.prisma.greenhouse.count({ where: { id: { in: ids } } });
+    if (found !== ids.length) throw new NotFoundException('El invernadero no existe');
+    await this.prisma.$transaction([
+      this.prisma.greenhouseAccess.deleteMany({ where: { email } }),
+      this.prisma.greenhouseAccess.createMany({
+        data: ids.map((greenhouseId) => ({ email, greenhouseId })),
+      }),
+    ]);
+    return this.access();
   }
 
   private async assertPhase(id: string): Promise<void> {

@@ -33,3 +33,10 @@ export type CreateLot = z.infer<typeof createLotSchema>;
 
 export const updateLotSchema = z.object({ active: z.boolean() });
 export type UpdateLot = z.infer<typeof updateLotSchema>;
+
+/** Replaces the greenhouses an engineer sees; an empty list removes them all. */
+export const setAccessSchema = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email('Escribe un correo válido')),
+  greenhouseIds: z.array(z.uuid()).max(50),
+});
+export type SetAccess = z.infer<typeof setAccessSchema>;

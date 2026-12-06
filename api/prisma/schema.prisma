@@ -73,6 +73,18 @@ model Greenhouse {
   lots            Lot[]
   stockMovements  StockMovement[]
   productMinimums ProductGreenhouse[]
+  access          GreenhouseAccess[]
+}
+
+/// Greenhouses an engineer sees (PLAN §4), by email so it can be set before
+/// their first login. Admins see every greenhouse; an engineer without rows, none.
+model GreenhouseAccess {
+  /// Lowercase.
+  email        String
+  greenhouseId String
+  greenhouse   Greenhouse @relation(fields: [greenhouseId], references: [id], onDelete: Cascade)
+
+  @@id([email, greenhouseId])
 }
 
 model Lot {

@@ -3,7 +3,11 @@ import { z } from 'zod';
 import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { daySchema, uuidParam } from '../common/schemas.js';
-import { type LotDetail, LotsService, type LotSummary } from './lots.service.js';
+import {
+  type LotDetail,
+  LotsService,
+  type LotSummary,
+} from './lots.service.js';
 
 const startCycleSchema = z.object({ startDate: daySchema.optional() });
 
@@ -12,8 +16,8 @@ export class LotsController {
   constructor(private readonly lots: LotsService) {}
 
   @Get()
-  findAll(): Promise<LotSummary[]> {
-    return this.lots.findAll();
+  findAll(@CurrentUser() user: AuthUser): Promise<LotSummary[]> {
+    return this.lots.findAll(user);
   }
 
   @Get(':id')

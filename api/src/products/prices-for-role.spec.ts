@@ -3,8 +3,12 @@ import type { AuthUser } from '../auth/auth-user.js';
 import { detailForRole, forRole } from './products.controller.js';
 import type { AdminProducts, ProductDetail } from './products.service.js';
 
-const admin = { id: 'a', role: 'admin' } as AuthUser;
-const engineer = { id: 'e', role: 'employee' } as AuthUser;
+const admin = { id: 'a', role: 'admin', greenhouseIds: null } as AuthUser;
+const engineer = {
+  id: 'e',
+  role: 'employee',
+  greenhouseIds: [] as string[],
+} as AuthUser;
 
 const detail = {
   id: 'p1',

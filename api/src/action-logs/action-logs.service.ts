@@ -14,6 +14,7 @@ import {
 } from '../generated/prisma/client.js';
 import { round } from '../products/units.js';
 import type { AuthUser } from '../auth/auth-user.js';
+import { assertGreenhouse } from '../auth/greenhouse-scope.js';
 import { fromDbDate, todayInPeru, toDbDate } from '../common/peru-date.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { type AppliedProductRow, ProductsService } from '../products/products.service.js';
@@ -70,6 +71,7 @@ export class ActionLogsService {
     if (!cycle) {
       throw new NotFoundException('El ciclo no existe');
     }
+    assertGreenhouse(user, cycle.lot.greenhouseId);
     if (!cycle.lot.active) {
       throw new ConflictException('El lote está desactivado; pide al administrador que lo reactive');
     }
@@ -146,6 +148,7 @@ export class ActionLogsService {
     if (!log) {
       throw new NotFoundException('El registro no existe');
     }
+    assertGreenhouse(user, log.cycle.lot.greenhouseId);
     if (!canChange(log.userId, user)) {
       throw new ForbiddenException('Solo puedes editar tus propios registros');
     }
@@ -252,11 +255,16 @@ export class ActionLogsService {
   async void(id: string, reason: string, user: AuthUser): Promise<ActionLogResponse> {
     const log = await this.prisma.actionLog.findUnique({
       where: { id },
-      select: { userId: true, voidedAt: true },
+      select: {
+        userId: true,
+        voidedAt: true,
+        cycle: { select: { lot: { select: { greenhouseId: true } } } },
+      },
     });
     if (!log) {
       throw new NotFoundException('El registro no existe');
     }
+    assertGreenhouse(user, log.cycle.lot.greenhouseId);
     if (!canChange(log.userId, user)) {
       throw new ForbiddenException('Solo puedes anular tus propios registros');
     }
@@ -397,6 +405,7 @@ export class ActionLogsService {
     if (!log) {
       throw new NotFoundException('El registro no existe');
     }
+    assertGreenhouse(user, log.cycle.lot.greenhouse.id);
     if (!canChange(log.userId, user)) {
       throw new ForbiddenException('Solo puedes restaurar tus propios registros');
     }
@@ -430,6 +439,7 @@ export class ActionLogsService {
     if (!row) {
       throw new NotFoundException('El registro no existe');
     }
+    assertGreenhouse(user, row.cycle.lot.greenhouse.id);
 
     // Only 9 phases: one small query turns stored phase ids into labels.
     const phases = row.changes.length

@@ -12,6 +12,10 @@ import {
 } from '../action-logs/action-log.response.js';
 import type { AuthUser } from '../auth/auth-user.js';
 import {
+  assertGreenhouse,
+  greenhouseFilter,
+} from '../auth/greenhouse-scope.js';
+import {
   daysBetween,
   fromDbDate,
   todayInPeru,
@@ -100,10 +104,10 @@ type LotWithActiveCycle = Prisma.LotGetPayload<{
 export class LotsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Overview: every active lot with its current phase, computed on read. */
-  async findAll(): Promise<LotSummary[]> {
+  /** Overview: the active lots of the user's greenhouses, with their phase computed on read. */
+  async findAll(viewer: AuthUser): Promise<LotSummary[]> {
     const lots = await this.prisma.lot.findMany({
-      where: { active: true },
+      where: { active: true, greenhouseId: greenhouseFilter(viewer) },
       orderBy: [{ greenhouse: { name: 'asc' } }, { number: 'asc' }],
       include: { greenhouse: true, cycles: activeCycleInclude },
     });
@@ -119,6 +123,7 @@ export class LotsService {
     if (!lot) {
       throw new NotFoundException('El lote no existe');
     }
+    assertGreenhouse(viewer, lot.greenhouseId);
 
     const today = todayInPeru();
     const summary = this.toSummary(lot, today);
@@ -163,6 +168,7 @@ export class LotsService {
     if (!cycle) {
       throw new NotFoundException('El ciclo no existe');
     }
+    assertGreenhouse(viewer, cycle.lot.greenhouse.id);
     return {
       ...this.toHistoryItem(cycle, todayInPeru()),
       lot: cycle.lot,
@@ -194,6 +200,7 @@ export class LotsService {
         if (!lot) {
           throw new NotFoundException('El lote no existe');
         }
+        assertGreenhouse(user, lot.greenhouseId);
         if (!lot.active) {
           throw new ConflictException(
             'El lote está desactivado; pide al administrador que lo reactive',

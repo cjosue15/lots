@@ -17,6 +17,7 @@ describe('ApplicationAccessService', () => {
   let service: ApplicationAccessService;
   let fetchMock: ReturnType<typeof vi.spyOn>;
   let upsert: ReturnType<typeof vi.fn>;
+  let findAccess: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     upsert = vi.fn().mockResolvedValue({
@@ -25,12 +26,16 @@ describe('ApplicationAccessService', () => {
       email: 'ana@example.com',
       displayName: 'ana',
     });
+    findAccess = vi.fn().mockResolvedValue([{ greenhouseId: 'g1' }]);
     service = new ApplicationAccessService(
       new ConfigService({
         SUPABASE_URL: 'https://example.supabase.co',
         SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
       }),
-      { user: { upsert } } as unknown as PrismaService,
+      {
+        user: { upsert },
+        greenhouseAccess: { findMany: findAccess },
+      } as unknown as PrismaService,
     );
     fetchMock = vi.spyOn(globalThis, 'fetch');
   });
@@ -48,7 +53,9 @@ describe('ApplicationAccessService', () => {
       email: 'ana@example.com',
       displayName: 'ana',
       role: 'admin',
+      greenhouseIds: null,
     });
+    expect(findAccess).not.toHaveBeenCalled();
 
     const [url, options] = fetchMock.mock.calls[0] as [URL, RequestInit];
     expect(url.searchParams.get('application_id')).toBe('eq.lotes');
@@ -134,5 +141,23 @@ describe('ApplicationAccessService', () => {
     await expect(
       service.resolveUser('token-a', claims, inOneHour()),
     ).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
+  it('gives an engineer the greenhouses of their email, read on every request', async () => {
+    fetchMock.mockResolvedValue(membership('employee'));
+
+    await expect(
+      service.resolveUser('token-a', claims, inOneHour()),
+    ).resolves.toMatchObject({ role: 'employee', greenhouseIds: ['g1'] });
+    findAccess.mockResolvedValue([]);
+    await expect(
+      service.resolveUser('token-a', claims, inOneHour()),
+    ).resolves.toMatchObject({ greenhouseIds: [] });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(findAccess).toHaveBeenCalledWith({
+      where: { email: 'ana@example.com' },
+      select: { greenhouseId: true },
+    });
   });
 });

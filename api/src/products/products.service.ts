@@ -13,6 +13,12 @@ import {
   StockMovementType,
 } from '../generated/prisma/client.js';
 import { fromDbDate, todayInPeru, toDbDate } from '../common/peru-date.js';
+import type { AuthUser } from '../auth/auth-user.js';
+import {
+  assertGreenhouse,
+  canSeeGreenhouse,
+  greenhouseFilter,
+} from '../auth/greenhouse-scope.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   CreateCategory,
@@ -135,8 +141,10 @@ export interface ProductMovement {
 }
 
 export interface ProductDetail extends AdminProduct {
-  /** Newest first. */
+  /** Newest first; only those of the user's greenhouses. */
   movements: ProductMovement[];
+  /** Every greenhouse: a transfer may go to one the user doesn't see (PLAN §4). */
+  transferDestinations: GreenhouseRef[];
 }
 
 /** One product of an application as the log sends it. */
@@ -236,12 +244,13 @@ export class ProductsService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Active products for the application form, with their stock in the lot's greenhouse. */
-  async catalog(lotId: string): Promise<CatalogProduct[]> {
+  async catalog(lotId: string, user: AuthUser): Promise<CatalogProduct[]> {
     const lot = await this.prisma.lot.findUnique({
       where: { id: lotId },
       select: { greenhouseId: true },
     });
     if (!lot) throw new NotFoundException('El lote no existe');
+    assertGreenhouse(user, lot.greenhouseId);
 
     const products = await this.prisma.product.findMany({
       where: { active: true },
@@ -258,7 +267,8 @@ export class ProductsService {
     }));
   }
 
-  async adminList(): Promise<AdminProducts> {
+  /** Stock only in the user's greenhouses (PLAN §4); the catalog is shared. */
+  async adminList(user: AuthUser): Promise<AdminProducts> {
     const [products, ingredients, categories, greenhouses] = await Promise.all([
       this.prisma.product.findMany({
         orderBy: productOrder,
@@ -282,7 +292,7 @@ export class ProductsService {
           _count: { select: { products: true } },
         },
       }),
-      this.greenhouses(),
+      this.greenhouses(user),
     ]);
     const ids = products.map((p) => p.id);
     const [figures, costs] = await Promise.all([
@@ -308,7 +318,7 @@ export class ProductsService {
     };
   }
 
-  async detail(id: string): Promise<ProductDetail> {
+  async detail(id: string, user: AuthUser): Promise<ProductDetail> {
     const row = await this.prisma.product.findUnique({
       where: { id },
       select: productSelect,
@@ -355,6 +365,7 @@ export class ProductsService {
       this.greenhouses(),
       this.figures([id]),
     ]);
+    const visible = greenhouses.filter((g) => canSeeGreenhouse(user, g.id));
 
     // Both greenhouses of each transfer: it leaves the negative one.
     const transfers = new Map<string, { from?: GreenhouseRef; to?: GreenhouseRef }>();
@@ -401,15 +412,21 @@ export class ProductsService {
       ...productInfo(row),
       active: row.active,
       averageCost: averageCost(movements),
-      greenhouses: greenhouseStocks(id, greenhouses, figures),
-      movements: ledger.reverse(),
+      greenhouses: greenhouseStocks(id, visible, figures),
+      movements: ledger
+        .filter((m) => canSeeGreenhouse(user, m.greenhouse.id))
+        .reverse(),
+      transferDestinations: greenhouses,
     };
   }
 
-  async create(body: CreateProduct): Promise<ProductDetail> {
+  async create(body: CreateProduct, user: AuthUser): Promise<ProductDetail> {
     await this.assertIngredients(body.ingredients.map((i) => i.ingredientId));
     await this.assertCategories(body.categoryIds);
-    await this.assertGreenhouses(body.minimums.map((m) => m.greenhouseId));
+    await this.assertGreenhouses(
+      body.minimums.map((m) => m.greenhouseId),
+      user,
+    );
     const product = await this.uniqueName(() =>
       this.prisma.product.create({
         data: {
@@ -424,10 +441,14 @@ export class ProductsService {
         },
       }),
     );
-    return this.detail(product.id);
+    return this.detail(product.id, user);
   }
 
-  async update(id: string, body: UpdateProduct): Promise<ProductDetail> {
+  async update(
+    id: string,
+    body: UpdateProduct,
+    user: AuthUser,
+  ): Promise<ProductDetail> {
     const current = await this.prisma.product.findUnique({
       where: { id },
       select: {
@@ -450,7 +471,10 @@ export class ProductsService {
         new Set(current.categories.map((c) => c.categoryId)),
       );
     }
-    await this.assertGreenhouses(minimums.map((m) => m.greenhouseId));
+    await this.assertGreenhouses(
+      minimums.map((m) => m.greenhouseId),
+      user,
+    );
     const data: Prisma.ProductUpdateInput = {
       ...fields,
       ...(ingredients && {
@@ -475,14 +499,15 @@ export class ProductsService {
         ),
       ]),
     );
-    return this.detail(id);
+    return this.detail(id, user);
   }
 
   async addEntry(
     id: string,
     body: StockEntry,
-    userId: string,
+    user: AuthUser,
   ): Promise<ProductDetail> {
+    assertGreenhouse(user, body.greenhouseId);
     await this.assertMovementDate(id, body.greenhouseId, body.date);
     await this.prisma.stockMovement.create({
       data: {
@@ -492,18 +517,19 @@ export class ProductsService {
         date: toDbDate(body.date),
         quantity: body.quantity,
         unitCost: body.unitCost,
-        userId,
+        userId: user.id,
       },
     });
-    return this.detail(id);
+    return this.detail(id, user);
   }
 
   /** Stores the difference between the counted stock and the app's stock in that greenhouse. */
   async adjust(
     id: string,
     body: StockAdjustment,
-    userId: string,
+    user: AuthUser,
   ): Promise<ProductDetail> {
+    assertGreenhouse(user, body.greenhouseId);
     await this.assertMovementDate(id, body.greenhouseId, body.date);
     const stock =
       (await this.stockByKey([id], body.greenhouseId)).get(
@@ -523,23 +549,25 @@ export class ProductsService {
         date: toDbDate(body.date),
         quantity,
         reason: body.reason,
-        userId,
+        userId: user.id,
       },
     });
-    return this.detail(id);
+    return this.detail(id, user);
   }
 
   /**
    * Moves stock between greenhouses: one movement out of the origin and one
    * into the destination, same day and same id. It has no price, so costs
-   * don't change (prices are global).
+   * don't change (prices are global). Engineers send from their greenhouses
+   * to any other (PLAN §4).
    */
   async transfer(
     id: string,
     body: StockTransfer,
-    userId: string,
+    user: AuthUser,
   ): Promise<ProductDetail> {
     const { fromGreenhouseId: from, toGreenhouseId: to, date } = body;
+    assertGreenhouse(user, from);
     await this.assertMovementDate(id, from, date);
     await this.assertMovementDate(id, to, date);
     // What there was that day and what there is now: neither can go below 0.
@@ -561,7 +589,7 @@ export class ProductsService {
       date: toDbDate(date),
       reason: body.reason,
       transferId: randomUUID(),
-      userId,
+      userId: user.id,
     };
     await this.prisma.stockMovement.createMany({
       data: [
@@ -569,29 +597,49 @@ export class ProductsService {
         { ...shared, greenhouseId: to, quantity: body.quantity },
       ],
     });
-    return this.detail(id);
+    return this.detail(id, user);
   }
 
-  /** Removes both movements of a transfer, so each greenhouse goes back to its stock without it. */
-  async voidTransfer(id: string, transferId: string): Promise<ProductDetail> {
-    const { count } = await this.prisma.stockMovement.deleteMany({
-      where: { productId: id, transferId, type: StockMovementType.TRANSFER },
+  /**
+   * Removes both movements of a transfer, so each greenhouse goes back to its
+   * stock without it. Only from the origin's side, like sending it.
+   */
+  async voidTransfer(
+    id: string,
+    transferId: string,
+    user: AuthUser,
+  ): Promise<ProductDetail> {
+    const where = {
+      productId: id,
+      transferId,
+      type: StockMovementType.TRANSFER,
+    };
+    const origin = await this.prisma.stockMovement.findFirst({
+      where: { ...where, quantity: { lt: 0 } },
+      select: { greenhouseId: true },
     });
+    if (!origin) throw new NotFoundException('La transferencia no existe');
+    assertGreenhouse(user, origin.greenhouseId);
+    const { count } = await this.prisma.stockMovement.deleteMany({ where });
     if (!count) throw new NotFoundException('La transferencia no existe');
-    return this.detail(id);
+    return this.detail(id, user);
   }
 
-  async createIngredient(body: CreateIngredient): Promise<AdminProducts> {
+  async createIngredient(
+    body: CreateIngredient,
+    user: AuthUser,
+  ): Promise<AdminProducts> {
     await this.uniqueName(
       () => this.prisma.activeIngredient.create({ data: body }),
       INGREDIENT_TAKEN,
     );
-    return this.adminList();
+    return this.adminList(user);
   }
 
   async updateIngredient(
     id: string,
     body: UpdateIngredient,
+    user: AuthUser,
   ): Promise<AdminProducts> {
     const ingredient = await this.prisma.activeIngredient.findUnique({
       where: { id },
@@ -602,27 +650,31 @@ export class ProductsService {
       () => this.prisma.activeIngredient.update({ where: { id }, data: body }),
       INGREDIENT_TAKEN,
     );
-    return this.adminList();
+    return this.adminList(user);
   }
 
-  async createCategory({ name }: CreateCategory): Promise<AdminProducts> {
+  async createCategory(
+    { name }: CreateCategory,
+    user: AuthUser,
+  ): Promise<AdminProducts> {
     await this.uniqueName(
       () => this.prisma.productCategory.create({ data: { name } }),
       'Ya existe una categoría con ese nombre',
     );
-    return this.adminList();
+    return this.adminList(user);
   }
 
   async updateCategory(
     id: string,
     body: UpdateCategory,
+    user: AuthUser,
   ): Promise<AdminProducts> {
     await this.assertCategory(id);
     await this.uniqueName(
       () => this.prisma.productCategory.update({ where: { id }, data: body }),
       'Ya existe una categoría con ese nombre',
     );
-    return this.adminList();
+    return this.adminList(user);
   }
 
   /**
@@ -679,8 +731,10 @@ export class ProductsService {
     });
   }
 
-  private greenhouses(): Promise<GreenhouseRef[]> {
+  /** All of them, or only the user's when given. */
+  private greenhouses(user?: AuthUser): Promise<GreenhouseRef[]> {
     return this.prisma.greenhouse.findMany({
+      where: user ? { id: greenhouseFilter(user) } : undefined,
       orderBy: { name: 'asc' },
       select: { id: true, name: true },
     });
@@ -840,7 +894,12 @@ export class ProductsService {
     if (!category) throw new NotFoundException('La categoría no existe');
   }
 
-  private async assertGreenhouses(ids: string[]): Promise<void> {
+  /** They exist, and are the user's when given (minimums, PLAN §4). */
+  private async assertGreenhouses(
+    ids: string[],
+    user?: AuthUser,
+  ): Promise<void> {
+    if (user) ids.forEach((id) => assertGreenhouse(user, id));
     if (!ids.length) return;
     const found = await this.prisma.greenhouse.count({
       where: { id: { in: ids } },
@@ -893,7 +952,11 @@ export class ProductsService {
   }
 }
 
-const UNIT_SYMBOLS: Partial<Record<DoseUnit, string>> = { L: 'L', KG: 'kg', G: 'g' };
+const UNIT_SYMBOLS: Partial<Record<DoseUnit, string>> = {
+  L: 'L',
+  KG: 'kg',
+  G: 'g',
+};
 
 /**
  * Whether every id was found, and is active or already allowed (an existing

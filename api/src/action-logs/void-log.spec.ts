@@ -4,8 +4,9 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 import type { ProductsService } from '../products/products.service.js';
 import { ActionLogsService } from './action-logs.service.js';
 
-const engineer = { id: 'u1', role: 'employee' } as AuthUser;
-const admin = { id: 'a1', role: 'admin' } as AuthUser;
+const engineer = { id: 'u1', role: 'employee', greenhouseIds: ['g1'] } as AuthUser;
+const admin = { id: 'a1', role: 'admin', greenhouseIds: null } as AuthUser;
+const inG1 = { cycle: { lot: { greenhouseId: 'g1' } } };
 
 const voidedRow = (voidedBy: { id: string; displayName: string }) => ({
   id: 'log1',
@@ -30,7 +31,7 @@ const voidedRow = (voidedBy: { id: string; displayName: string }) => ({
 function setup(log: { userId: string; voidedAt: Date | null } | null) {
   const prisma = {
     actionLog: {
-      findUnique: vi.fn().mockResolvedValue(log),
+      findUnique: vi.fn().mockResolvedValue(log && { ...inG1, ...log }),
       update: vi.fn((args: unknown) => args),
     },
     stockMovement: { deleteMany: vi.fn((args: unknown) => args) },
@@ -77,5 +78,11 @@ describe('ActionLogsService.void', () => {
   it('refuses to void a log twice', async () => {
     const { service } = setup({ userId: 'u1', voidedAt: new Date() });
     await expect(service.void('log1', 'x', engineer)).rejects.toThrow(ConflictException);
+  });
+
+  it('refuses a log of a greenhouse the engineer does not see', async () => {
+    const outsider = { ...engineer, greenhouseIds: ['g2'] };
+    const { service } = setup({ userId: 'u1', voidedAt: null });
+    await expect(service.void('log1', 'Error', outsider)).rejects.toThrow(ForbiddenException);
   });
 });

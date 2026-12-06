@@ -57,8 +57,9 @@ export class ProductsController {
   @Get()
   catalog(
     @Query({ schema: catalogQuerySchema }) query: CatalogQuery,
+    @CurrentUser() user: AuthUser,
   ): Promise<CatalogProduct[]> {
-    return this.products.catalog(query.lotId);
+    return this.products.catalog(query.lotId, user);
   }
 }
 
@@ -94,7 +95,7 @@ export class AdminProductsController {
 
   @Get('products')
   async list(@CurrentUser() user: AuthUser): Promise<AdminProducts> {
-    return forRole(await this.products.adminList(), user);
+    return forRole(await this.products.adminList(user), user);
   }
 
   @Post('products')
@@ -102,7 +103,7 @@ export class AdminProductsController {
     @Body({ schema: createProductSchema }) body: CreateProduct,
     @CurrentUser() user: AuthUser,
   ): Promise<ProductDetail> {
-    return detailForRole(await this.products.create(body), user);
+    return detailForRole(await this.products.create(body, user), user);
   }
 
   @Get('products/:id')
@@ -110,7 +111,7 @@ export class AdminProductsController {
     @Param('id', { schema: uuidParam }) id: string,
     @CurrentUser() user: AuthUser,
   ): Promise<ProductDetail> {
-    return detailForRole(await this.products.detail(id), user);
+    return detailForRole(await this.products.detail(id, user), user);
   }
 
   @Patch('products/:id')
@@ -119,7 +120,7 @@ export class AdminProductsController {
     @Body({ schema: updateProductSchema }) body: UpdateProduct,
     @CurrentUser() user: AuthUser,
   ): Promise<ProductDetail> {
-    return detailForRole(await this.products.update(id, body), user);
+    return detailForRole(await this.products.update(id, body, user), user);
   }
 
   @Post('products/:id/entries')
@@ -128,7 +129,7 @@ export class AdminProductsController {
     @Body({ schema: stockEntrySchema }) body: StockEntry,
     @CurrentUser() user: AuthUser,
   ): Promise<ProductDetail> {
-    return detailForRole(await this.products.addEntry(id, body, user.id), user);
+    return detailForRole(await this.products.addEntry(id, body, user), user);
   }
 
   @Post('products/:id/adjustments')
@@ -137,7 +138,7 @@ export class AdminProductsController {
     @Body({ schema: stockAdjustmentSchema }) body: StockAdjustment,
     @CurrentUser() user: AuthUser,
   ): Promise<ProductDetail> {
-    return detailForRole(await this.products.adjust(id, body, user.id), user);
+    return detailForRole(await this.products.adjust(id, body, user), user);
   }
 
   /** Admin and engineers alike, like entries and adjustments. */
@@ -147,7 +148,7 @@ export class AdminProductsController {
     @Body({ schema: stockTransferSchema }) body: StockTransfer,
     @CurrentUser() user: AuthUser,
   ): Promise<ProductDetail> {
-    return detailForRole(await this.products.transfer(id, body, user.id), user);
+    return detailForRole(await this.products.transfer(id, body, user), user);
   }
 
   /** Voids a transfer: both of its movements are removed. */
@@ -158,7 +159,7 @@ export class AdminProductsController {
     @CurrentUser() user: AuthUser,
   ): Promise<ProductDetail> {
     return detailForRole(
-      await this.products.voidTransfer(id, transferId),
+      await this.products.voidTransfer(id, transferId, user),
       user,
     );
   }
@@ -168,7 +169,7 @@ export class AdminProductsController {
     @Body({ schema: createIngredientSchema }) body: CreateIngredient,
     @CurrentUser() user: AuthUser,
   ): Promise<AdminProducts> {
-    return forRole(await this.products.createIngredient(body), user);
+    return forRole(await this.products.createIngredient(body, user), user);
   }
 
   @Patch('active-ingredients/:id')
@@ -177,7 +178,7 @@ export class AdminProductsController {
     @Body({ schema: updateIngredientSchema }) body: UpdateIngredient,
     @CurrentUser() user: AuthUser,
   ): Promise<AdminProducts> {
-    return forRole(await this.products.updateIngredient(id, body), user);
+    return forRole(await this.products.updateIngredient(id, body, user), user);
   }
 
   @Post('product-categories')
@@ -185,7 +186,7 @@ export class AdminProductsController {
     @Body({ schema: createCategorySchema }) body: CreateCategory,
     @CurrentUser() user: AuthUser,
   ): Promise<AdminProducts> {
-    return forRole(await this.products.createCategory(body), user);
+    return forRole(await this.products.createCategory(body, user), user);
   }
 
   @Patch('product-categories/:id')
@@ -194,7 +195,7 @@ export class AdminProductsController {
     @Body({ schema: updateCategorySchema }) body: UpdateCategory,
     @CurrentUser() user: AuthUser,
   ): Promise<AdminProducts> {
-    return forRole(await this.products.updateCategory(id, body), user);
+    return forRole(await this.products.updateCategory(id, body, user), user);
   }
 }
 
