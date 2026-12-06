@@ -5,7 +5,14 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ApplicationMethod, DetailType, Prisma, StockMovementType } from '../generated/prisma/client.js';
+import {
+  ApplicationMethod,
+  DetailType,
+  type DoseUnit,
+  Prisma,
+  StockMovementType,
+} from '../generated/prisma/client.js';
+import { round } from '../products/units.js';
 import type { AuthUser } from '../auth/auth-user.js';
 import { fromDbDate, todayInPeru, toDbDate } from '../common/peru-date.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -18,7 +25,12 @@ import {
   canChange,
   toActionLogResponse,
 } from './action-log.response.js';
-import { diffSnapshots, type LogSnapshot, type ProductSnapshot } from './log-changes.js';
+import {
+  diffSnapshots,
+  type LogSnapshot,
+  type ProductSnapshot,
+  type VoidSnapshot,
+} from './log-changes.js';
 import {
   type CreateActionLog,
   detailSchemas,
@@ -27,6 +39,21 @@ import {
 } from './action-logs.schemas.js';
 
 const NO_PRODUCTS = 'Esta acción no lleva productos';
+
+/** What restoring a voided log would leave below zero (PLAN §9). */
+export interface RestorePreview {
+  /** The lot's greenhouse, where the stock is taken from. */
+  greenhouse: string;
+  shortages: {
+    productId: string;
+    product: string;
+    unit: DoseUnit;
+    /** Now, in the product's unit. */
+    stock: number;
+    /** After restoring; always below zero. */
+    after: number;
+  }[];
+}
 
 @Injectable()
 export class ActionLogsService {
@@ -254,6 +281,145 @@ export class ActionLogsService {
       }
       throw error;
     }
+  }
+
+  /**
+   * Products that would end below zero in the lot's greenhouse if the log
+   * were restored, to warn before restoring. Restoring is never blocked by
+   * it: negative stock is allowed (PLAN §14, "Puesta en marcha").
+   */
+  async restorePreview(id: string, user: AuthUser): Promise<RestorePreview> {
+    const { log, rows } = await this.restorable(id, user);
+    const { greenhouse } = log.cycle.lot;
+    // A product may appear in several rows: add up what it takes.
+    const taken = new Map<string, { product: string; quantity: number }>();
+    for (const row of rows) {
+      if (!row.movement) continue;
+      const entry = taken.get(row.productId) ?? { product: row.product, quantity: 0 };
+      entry.quantity -= row.movement.quantity;
+      taken.set(row.productId, entry);
+    }
+    if (!taken.size) return { greenhouse: greenhouse.name, shortages: [] };
+
+    const current = await this.products.stockAndUnits([...taken.keys()], greenhouse.id);
+    const shortages = [...taken].flatMap(([productId, { product, quantity }]) => {
+      const now = current.get(productId);
+      if (!now) return [];
+      const after = round(now.stock - quantity);
+      return after < 0 ? [{ productId, product, unit: now.unit, stock: now.stock, after }] : [];
+    });
+    return { greenhouse: greenhouse.name, shortages };
+  }
+
+  /**
+   * Restores a voided log (PLAN §9): it counts again for the phase, stock and
+   * costs. Its catalog products take stock again, as on the log's date; the
+   * void it undid is kept as an ActionLogChange, so the history still shows it.
+   */
+  async restore(id: string, user: AuthUser): Promise<ActionLogResponse> {
+    const { log, rows, catalog } = await this.restorable(id, user);
+    const greenhouseId = log.cycle.lot.greenhouse.id;
+    const voided: VoidSnapshot = {
+      at: log.voidedAt.toISOString(),
+      reason: log.voidReason ?? '',
+      user: log.voidedBy?.displayName ?? null,
+    };
+
+    try {
+      // The change row goes first so the returned log already counts as edited.
+      const [, row] = await this.prisma.$transaction([
+        this.prisma.actionLogChange.create({
+          data: {
+            actionLogId: id,
+            userId: user.id,
+            before: { voided } as unknown as Prisma.InputJsonValue,
+            after: { voided: null },
+          },
+        }),
+        this.prisma.actionLog.update({
+          // A second, simultaneous restore finds it no longer voided.
+          where: { id, voidedAt: { not: null } },
+          data: { voidedAt: null, voidedById: null, voidReason: null },
+          select: actionLogSelect,
+        }),
+        this.prisma.stockMovement.createMany({
+          data: rows.flatMap((row, i) =>
+            row.movement
+              ? [
+                  {
+                    type: StockMovementType.APPLICATION,
+                    date: log.date,
+                    quantity: row.movement.quantity,
+                    productId: row.productId,
+                    greenhouseId,
+                    actionLogProductId: catalog[i].id,
+                    userId: user.id,
+                  },
+                ]
+              : [],
+          ),
+        }),
+      ]);
+      return toActionLogResponse(row, user);
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        (error.code === 'P2025' || error.code === 'P2002')
+      ) {
+        throw new ConflictException('El registro ya fue restaurado');
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * A voided log the user may restore, with the stock rows its catalog
+   * products would take again (on the log's date, in its lot's greenhouse).
+   */
+  private async restorable(id: string, user: AuthUser) {
+    const log = await this.prisma.actionLog.findUnique({
+      where: { id },
+      select: {
+        userId: true,
+        date: true,
+        voidedAt: true,
+        voidReason: true,
+        voidedBy: { select: { displayName: true } },
+        cycle: {
+          select: { lot: { select: { greenhouse: { select: { id: true, name: true } } } } },
+        },
+        products: {
+          orderBy: { order: 'asc' },
+          select: { id: true, productId: true, dose: true, doseUnit: true, method: true },
+        },
+      },
+    });
+    if (!log) {
+      throw new NotFoundException('El registro no existe');
+    }
+    if (!canChange(log.userId, user)) {
+      throw new ForbiddenException('Solo puedes restaurar tus propios registros');
+    }
+    if (!log.voidedAt) {
+      throw new ConflictException('El registro no está anulado');
+    }
+
+    // Products from before the catalog never took stock.
+    const catalog = log.products.filter((p) => p.productId);
+    const rows = await this.products.applicationRows(
+      catalog.map((p) => ({
+        productId: p.productId!,
+        dose: p.dose,
+        doseUnit: p.doseUnit,
+        method: p.method,
+      })),
+      fromDbDate(log.date),
+      log.cycle.lot.greenhouse.id,
+      // A product deactivated since then can still go back.
+      new Set(catalog.map((p) => p.productId!)),
+    );
+    // Narrowed: a restorable log is always voided.
+    return { log: { ...log, voidedAt: log.voidedAt }, rows, catalog };
   }
 
   async findOne(id: string, user: AuthUser): Promise<ActionLogDetailResponse> {

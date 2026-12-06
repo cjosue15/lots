@@ -708,6 +708,26 @@ export class ProductsService {
     };
   }
 
+  /** Current stock and unit of each product in one greenhouse. */
+  async stockAndUnits(
+    ids: string[],
+    greenhouseId: string,
+  ): Promise<Map<string, { unit: DoseUnit; stock: number }>> {
+    const [products, stock] = await Promise.all([
+      this.prisma.product.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, unit: true },
+      }),
+      this.stockByKey(ids, greenhouseId),
+    ]);
+    return new Map(
+      products.map((p) => [
+        p.id,
+        { unit: p.unit, stock: stock.get(stockKey(p.id, greenhouseId)) ?? 0 },
+      ]),
+    );
+  }
+
   /** Stock per product and greenhouse (only `greenhouseId` when given). */
   private async stockByKey(
     ids: string[],

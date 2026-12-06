@@ -8,6 +8,14 @@ export interface ProductSnapshot {
   method: ApplicationMethod | null;
 }
 
+/** How a voided log looked before it was restored (PLAN §9). */
+export interface VoidSnapshot {
+  at: string;
+  reason: string;
+  /** Display name of who voided it; null if that user no longer exists. */
+  user: string | null;
+}
+
 /** Snapshot stored in ActionLogChange.before / after. */
 export interface LogSnapshot {
   name: string;
@@ -17,9 +25,18 @@ export interface LogSnapshot {
   /** Missing in changes saved before products had their own table. */
   products?: ProductSnapshot[];
   notes: string | null;
+  /** Only in a restore: the void it undid (before) and null (after). */
+  voided?: VoidSnapshot | null;
 }
 
-export type ChangedField = 'name' | 'phase' | 'date' | 'details' | 'products' | 'notes';
+export type ChangedField =
+  | 'name'
+  | 'phase'
+  | 'date'
+  | 'details'
+  | 'products'
+  | 'notes'
+  | 'voided';
 
 export interface FieldChange {
   field: ChangedField;
@@ -34,6 +51,7 @@ const FIELDS: ReadonlyArray<[keyof LogSnapshot, ChangedField]> = [
   ['details', 'details'],
   ['products', 'products'],
   ['notes', 'notes'],
+  ['voided', 'voided'],
 ];
 
 /**

@@ -54,6 +54,8 @@ export interface ActionLogResponse {
   voided: { at: Date; reason: string; user: { id: string; displayName: string } | null } | null;
   /** Authors edit and void their own logs; admins all. Never once voided. */
   canEdit: boolean;
+  /** Same people as canEdit, but only while the log is voided. */
+  canRestore: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -76,6 +78,7 @@ export function toActionLogResponse(row: ActionLogRow, viewer: AuthUser): Action
       ? { at: row.voidedAt, reason: row.voidReason ?? '', user: row.voidedBy }
       : null,
     canEdit: !row.voidedAt && canChange(row.user.id, viewer),
+    canRestore: !!row.voidedAt && canChange(row.user.id, viewer),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

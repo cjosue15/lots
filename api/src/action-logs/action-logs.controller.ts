@@ -11,7 +11,7 @@ import {
   type VoidActionLog,
   voidActionLogSchema,
 } from './action-logs.schemas.js';
-import { ActionLogsService } from './action-logs.service.js';
+import { ActionLogsService, type RestorePreview } from './action-logs.service.js';
 
 @Controller()
 export class ActionLogsController {
@@ -51,5 +51,23 @@ export class ActionLogsController {
     @CurrentUser() user: AuthUser,
   ): Promise<ActionLogResponse> {
     return this.logs.void(id, body.reason, user);
+  }
+
+  /** What restoring would leave with negative stock, to warn first. */
+  @Get('logs/:id/restore-preview')
+  restorePreview(
+    @Param('id', { schema: uuidParam }) id: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<RestorePreview> {
+    return this.logs.restorePreview(id, user);
+  }
+
+  /** Undoes a void: the log counts again and takes its products from stock (PLAN §9). */
+  @Post('logs/:id/restore')
+  restore(
+    @Param('id', { schema: uuidParam }) id: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<ActionLogResponse> {
+    return this.logs.restore(id, user);
   }
 }

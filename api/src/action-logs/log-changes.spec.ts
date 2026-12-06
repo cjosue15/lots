@@ -40,4 +40,11 @@ describe('diffSnapshots', () => {
     ]);
     expect(diffSnapshots(base, { ...base }, label)).toEqual([]);
   });
+
+  it('shows a restore as the void it undid', () => {
+    const voided = { at: '2026-11-27T15:00:00.000Z', reason: 'Lote equivocado', user: 'Ana' };
+    expect(diffSnapshots({ voided }, { voided: null }, label)).toEqual([
+      { field: 'voided', before: voided, after: null },
+    ]);
+  });
 });
