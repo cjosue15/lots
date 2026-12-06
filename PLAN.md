@@ -161,7 +161,7 @@ Un registro **no se borra**: se anula, para que quede constancia de que se hizo 
 
 - **Quién:** el ingeniero anula sus propios registros y el administrador cualquiera (§4). No hay límite de tiempo.
 - **Motivo obligatorio,** por ejemplo "Se registró en el lote equivocado". Se guardan `voidedAt`, `voidedById` y `voidReason`.
-- **No se deshace.** Si la acción sí se hizo, se registra de nuevo.
+- **Se puede restaurar.** Si se anuló por error, el botón **«Restaurar registro»** del detalle lo devuelve a su estado. Pueden hacerlo las mismas personas que pueden anularlo (el autor y el administrador). Vuelve a contar para la fase, el stock y los costos: sus productos del catálogo se descuentan otra vez, con la fecha del registro, aunque el producto esté desactivado. La anulación que deshizo (quién, cuándo y el motivo) queda en el historial de cambios como «Estado: Anulado por … → Restaurado», así que el registro aparece como editado. No se bloquea aunque el stock quede negativo (como cualquier aplicación, §14), pero el diálogo de restaurar avisa qué productos quedarían por debajo de cero en el invernadero del lote, por ejemplo «Manvert: 0 L → −0.25 L».
 - **Fase:** se recalcula sin contar los anulados (§7), así que puede retroceder.
 - **Stock:** si el registro tenía productos, se borran sus movimientos de consumo en la misma transacción y el stock vuelve a subir. Los productos del registro se conservan para el historial.
 - **Lo que deja de contar:** la fase, el "Último registro", las acciones generales de hoy, la animación de la vista 3D, el consumo y el costo por lote.
