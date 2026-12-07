@@ -112,7 +112,12 @@ Se abre desde la vista del lote, con el lote y su ciclo activo ya seleccionados.
 
 1. **Acción:** lista agrupada por fase, más las acciones generales y **"Otra acción"** (texto libre y fase opcional).
 2. **Fecha:** hoy por defecto, editable.
-3. **Campos extra según la acción.** Son **todos opcionales**: la API solo valida su tipo de dato (texto, sí/no o una de las opciones), nunca exige que se llenen. La única excepción es el **tipo de aplicación** de Fumigación, que es obligatorio y va debajo de la fecha, fuera de los detalles.
+3. **Avance:** botones 25 % · 50 % · 75 % · **Terminada** (la marcada por defecto). Sirve para las acciones que no se terminan en el día, por falta de personal o por otras prioridades.
+   - Es **acumulado**: cuánto va en total, no lo de ese día. Día 1 "Colocar el plástico Mush" al 25 %, día 2 la misma acción al 75 %, día 3 Terminada.
+   - **Registrar la misma acción otra vez la continúa** (en el mismo ciclo; en "Otra acción", la del mismo nombre y fase). Lo que vale es su último registro sin anular: si ese quedó a medias, la acción está **pendiente**; si quedó Terminada, ya no. Por eso no hay nada que cerrar a mano: una acción general a medias (por ejemplo, limpiar la planta al 50 %) deja de estar pendiente cuando se vuelve a registrar.
+   - Si la acción elegida quedó a medias, el formulario lo dice: "Continúa: 25 % el 5 dic".
+   - No cambia la fase (§7): una acción a medias cuenta igual que una terminada. Se puede editar como cualquier campo, y anular el último registro devuelve la acción al avance del anterior.
+4. **Campos extra según la acción.** Son **todos opcionales**: la API solo valida su tipo de dato (texto, sí/no o una de las opciones), nunca exige que se llenen. La única excepción es el **tipo de aplicación** de Fumigación, que es obligatorio y va debajo de la fecha, fuera de los detalles.
 
    | Tipo de detalle | Campos |
    |---|---|
@@ -124,8 +129,8 @@ Se abre desde la vista del lote, con el lote y su ciclo activo ya seleccionados.
    | `eval_fertilizante` | Resultado: funcionó bien / hay que cambiarlo |
    | `ninguno` | — |
 
-4. **Notas:** texto libre.
-5. **Responsable:** el usuario que inició sesión (automático).
+5. **Notas:** texto libre.
+6. **Responsable:** el usuario que inició sesión (automático).
 
 ## 9. Modelo de datos
 
@@ -145,7 +150,7 @@ Greenhouse ──< Lot ──< Cycle ──< ActionLog ──< ActionLogChange
 | `Phase` (fase) | id, order, name |
 | `Action` (acción de la plantilla) | id, phaseId (vacío = acción general), name, code (clave única y opcional para la vista 3D), order, detailType, active |
 | `Cycle` (ciclo) | id, lotId, number (correlativo por lote), startDate, endDate, status (ACTIVE/CLOSED), createdById, createdAt |
-| `ActionLog` (registro) | id, cycleId, actionId (vacío = "Otra acción"), name (copia), phaseId (copia), date, details (JSONB), notes, userId, createdAt, updatedAt, voidedAt, voidedById, voidReason |
+| `ActionLog` (registro) | id, cycleId, actionId (vacío = "Otra acción"), name (copia), phaseId (copia), date, details (JSONB), notes, progress (1 a 99; vacío = terminada, §8), userId, createdAt, updatedAt, voidedAt, voidedById, voidReason |
 | `ActionLogChange` (cambio de registro) | id, actionLogId, userId, changedAt, before (JSONB), after (JSONB) |
 | `User` (usuario local) | id, authId (`auth.users.id`, único), displayName, email, createdAt |
 
@@ -185,6 +190,7 @@ Un registro **no se borra**: se anula, para que quede constancia de que se hizo 
 | Productos e inventario | Web (admin e ingenieros; precios y costos solo admin) | Catálogo, stock, historial, ingresos, ajustes y costos (§14) |
 
 - **Acciones generales de hoy:** las acciones sin fase (generales y "Otra acción" sin fase) no cambian la fase (§7). Si hay alguna registrada hoy, la vista general, la vista del lote y el recuadro de la vista 3D la muestran bajo la fase ("Hoy: Riego"). Las tres muestran las 3 más recientes, en lista, y "+N más" si hay más. Al día siguiente deja de mostrarse. El "Último" de la vista general y del recuadro 3D es la última acción con fase, así que no repite la acción general.
+- **Avance (§8):** una acción a medias lleva su porcentaje en "Hoy" y en "Último" ("Último: Colocar el plástico Mush, ayer · 25 %"). Las demás acciones pendientes del ciclo se listan como **"Pendiente:"** con su avance y el día de su último registro: 3 y "+N más" en la vista general y el recuadro 3D, todas en la vista del lote (que no tiene "Último", así que ahí también entra la última acción con fase si quedó a medias). En la línea de tiempo queda **un registro por día** (cada uno con su autor, notas y productos): el que quedó a medias muestra una barra con su porcentaje, y si el registro anterior de la misma acción había quedado a medias, dice de dónde viene ("75 % · venía de 25 %", "Terminada · venía de 75 %"). Un registro anulado nunca cuenta como el anterior. El detalle del registro muestra lo mismo en "Avance", y el historial de cambios registra sus ediciones ("Avance: 25 % → Terminada").
 
 ### Administración (etapa 1)
 
