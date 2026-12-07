@@ -43,8 +43,13 @@
                     <!-- The 3 most recent general actions of today (newest first). -->
                     <span class="mt-1.5 block text-sm font-medium">Hoy:</span>
                     <ul class="list-disc pl-5 text-sm font-medium">
-                      @for (name of cycle.todayGeneral.slice(0, 3); track name) {
-                        <li>{{ name }}</li>
+                      @for (item of cycle.todayGeneral.slice(0, 3); track item.name) {
+                        <li>
+                          {{ item.name }}
+                          @if (item.progress) {
+                            · {{ item.progress }} %
+                          }
+                        </li>
                       }
                     </ul>
                     @if (cycle.todayGeneral.length > 3) {
@@ -59,7 +64,27 @@
                   @if (cycle.lastPhaseLog; as last) {
                     <span class="block truncate text-sm text-muted-foreground">
                       Último: {{ last.name }}, {{ relativeDay(last.date).toLowerCase() }}
+                      @if (last.progress) {
+                        · {{ last.progress }} %
+                      }
                     </span>
+                  }
+                  @if (cycle.pending.length) {
+                    <!-- Unfinished actions not in "Hoy" or "Último" (newest first). -->
+                    <span class="mt-1.5 block text-sm font-medium">Pendiente:</span>
+                    <ul class="list-disc pl-5 text-sm">
+                      @for (task of cycle.pending.slice(0, 3); track $index) {
+                        <li>
+                          {{ task.name }} · {{ task.progress }} %,
+                          {{ relativeDay(task.date).toLowerCase() }}
+                        </li>
+                      }
+                    </ul>
+                    @if (cycle.pending.length > 3) {
+                      <span class="block pl-5 text-sm text-muted-foreground">
+                        +{{ cycle.pending.length - 3 }} más
+                      </span>
+                    }
                   }
                 } @else {
                   <span class="block font-medium text-muted-foreground">Sin ciclo activo</span>

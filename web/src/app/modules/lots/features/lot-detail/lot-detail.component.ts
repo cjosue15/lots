@@ -17,7 +17,8 @@ import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { firstValueFrom } from 'rxjs';
-import { formatDay, todayInPeru } from '../../../../shared/peru-date';
+import { formatDay, relativeDay, todayInPeru } from '../../../../shared/peru-date';
+import type { PendingTask } from '../../models/lot.model';
 import { DateFieldComponent } from '../../../../shared/ui/date-field.component';
 import { LogListComponent } from '../../components/log-list.component';
 import { PhaseBarComponent, TOTAL_PHASES } from '../../components/phase-bar.component';
@@ -79,7 +80,22 @@ export class LotDetailComponent {
       .reduce((min, log) => (log.date > min ? log.date : min), lot.cycle.startDate);
   });
 
+  /**
+   * Unfinished actions (PLAN §8, "Avance"), newest first. This screen has no
+   * "Último", so the last phase action joins the list when it is unfinished.
+   */
+  protected readonly pending = computed<PendingTask[]>(() => {
+    const cycle = this.lot.value()?.cycle;
+    if (!cycle) return [];
+    const last = cycle.lastPhaseLog;
+    const lastTask: PendingTask[] = last?.progress
+      ? [{ name: last.name, progress: last.progress, date: last.date, phase: cycle.phase }]
+      : [];
+    return [...lastTask, ...cycle.pending].sort((a, b) => b.date.localeCompare(a.date));
+  });
+
   protected readonly formatDay = formatDay;
+  protected readonly relativeDay = relativeDay;
   protected readonly totalPhases = TOTAL_PHASES;
 
   /** Each time the dialog opens it starts again from today. */

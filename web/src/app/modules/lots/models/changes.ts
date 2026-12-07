@@ -1,5 +1,6 @@
 import { formatDateTime, formatDay } from '../../../shared/peru-date';
 import { DETAIL_LABELS, describeDetailValue, describeProduct } from './details';
+import { progressLabel } from './progress';
 import type { ApplicationProduct, ChangedField, FieldChange, VoidSnapshot } from './lot.model';
 
 export const FIELD_LABELS: Record<ChangedField, string> = {
@@ -8,12 +9,14 @@ export const FIELD_LABELS: Record<ChangedField, string> = {
   date: 'Fecha',
   details: 'Detalles',
   products: 'Productos',
+  progress: 'Avance',
   notes: 'Notas',
   voided: 'Estado',
 };
 
 /** Readable value of one side of a change; empty values get a placeholder. */
 export function describeChangeValue(field: ChangedField, value: unknown): string {
+  if (field === 'progress') return progressLabel(typeof value === 'number' ? value : null);
   if (isEmpty(value)) {
     return field === 'phase' ? 'Sin fase' : 'Vacío';
   }
@@ -45,7 +48,7 @@ export function describeChange(fields: FieldChange[]): ChangeLine[] {
         label: FIELD_LABELS[field],
         before: describeChangeValue(field, before),
         after: describeChangeValue(field, after),
-        wasEmpty: isEmpty(before),
+        wasEmpty: field !== 'progress' && isEmpty(before),
       },
     ];
   });

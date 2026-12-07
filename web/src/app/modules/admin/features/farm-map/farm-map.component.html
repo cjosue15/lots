@@ -162,8 +162,13 @@
               <!-- The 3 most recent general actions of today (newest first). -->
               <p class="mt-1 font-medium">Hoy:</p>
               <ul class="list-disc pl-5 font-medium">
-                @for (name of cycle.todayGeneral.slice(0, 3); track name) {
-                  <li>{{ name }}</li>
+                @for (item of cycle.todayGeneral.slice(0, 3); track item.name) {
+                  <li>
+                    {{ item.name }}
+                    @if (item.progress) {
+                      · {{ item.progress }} %
+                    }
+                  </li>
                 }
               </ul>
               @if (cycle.todayGeneral.length > 3) {
@@ -176,7 +181,25 @@
             @if (cycle.lastPhaseLog; as last) {
               <p class="mt-1 text-muted-foreground">
                 Último: {{ last.name }}, {{ relativeDay(last.date).toLowerCase() }}
+                @if (last.progress) {
+                  · {{ last.progress }} %
+                }
               </p>
+            }
+            @if (cycle.pending.length) {
+              <!-- Unfinished actions not in "Hoy" or "Último" (newest first). -->
+              <p class="mt-1 font-medium">Pendiente:</p>
+              <ul class="list-disc pl-5">
+                @for (task of cycle.pending.slice(0, 3); track $index) {
+                  <li>
+                    {{ task.name }} · {{ task.progress }} %,
+                    {{ relativeDay(task.date).toLowerCase() }}
+                  </li>
+                }
+              </ul>
+              @if (cycle.pending.length > 3) {
+                <p class="pl-5 text-muted-foreground">+{{ cycle.pending.length - 3 }} más</p>
+              }
             }
           } @else {
             <p class="mt-2 text-muted-foreground">Sin ciclo activo</p>

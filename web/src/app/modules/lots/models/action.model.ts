@@ -27,6 +27,8 @@ export interface CreateActionLog {
   details?: Record<string, unknown>;
   /** APPLICATION actions only. */
   products?: ProductInput[];
+  /** 1 to 99 when unfinished; leave it out when finished (PLAN §8, "Avance"). */
+  progress?: number;
   notes?: string;
 }
 
@@ -49,5 +51,7 @@ export interface UpdateActionLog {
   details?: Record<string, unknown> | null;
   /** `[]` removes every product. */
   products?: ProductInput[];
+  /** `null`: finished. */
+  progress?: number | null;
   notes?: string | null;
 }

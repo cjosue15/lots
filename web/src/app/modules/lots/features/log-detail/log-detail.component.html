@@ -146,6 +146,20 @@
             }
           }
 
+          @if (log.progress || log.continuesFrom) {
+            <dt class="text-muted-foreground">Avance</dt>
+            <dd class="flex flex-wrap items-center gap-x-1.5">
+              @if (log.progress) {
+                <app-progress-meter [value]="log.progress" />
+              } @else {
+                Terminada
+              }
+              @if (log.continuesFrom) {
+                <span class="text-muted-foreground">· venía de {{ log.continuesFrom }} %</span>
+              }
+            </dd>
+          }
+
           @if (log.notes) {
             <dt class="text-muted-foreground">Notas</dt>
             <dd class="whitespace-pre-line">{{ log.notes }}</dd>

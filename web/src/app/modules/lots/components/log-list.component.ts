@@ -5,6 +5,7 @@ import { lucideChevronRight } from '@ng-icons/lucide';
 import { relativeDay } from '../../../shared/peru-date';
 import { describeLogDetails } from '../models/details';
 import type { ActionLog } from '../models/lot.model';
+import { ProgressMeterComponent } from './progress-meter.component';
 
 interface DayGroup {
   date: string;
@@ -14,7 +15,7 @@ interface DayGroup {
 /** Logs grouped by day (newest first, as the API sends them); each opens its detail. */
 @Component({
   selector: 'app-log-list',
-  imports: [RouterLink, NgIcon],
+  imports: [RouterLink, NgIcon, ProgressMeterComponent],
   providers: [provideIcons({ lucideChevronRight })],
   host: { class: 'block' },
   template: `
@@ -44,6 +45,24 @@ interface DayGroup {
                     {{ log.phase ? 'Fase ' + log.phase.order : 'General' }}
                   </span>
                 </span>
+                @if (log.progress || log.continuesFrom) {
+                  <span
+                    class="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm"
+                    [class.line-through]="log.voided"
+                    [class.text-muted-foreground]="log.voided"
+                  >
+                    @if (log.progress) {
+                      <app-progress-meter [value]="log.progress" />
+                    } @else {
+                      Terminada
+                    }
+                    @if (log.continuesFrom) {
+                      <span class="text-muted-foreground"
+                        >· venía de {{ log.continuesFrom }} %</span
+                      >
+                    }
+                  </span>
+                }
                 <span
                   class="block"
                   [class.line-through]="log.voided"

@@ -25,11 +25,13 @@ import { describeLogDetails, formatAmount } from '../../models/details';
 import type { RestorePreview } from '../../models/lot.model';
 import { LotsService } from '../../services/lots.service';
 import { LoadErrorComponent } from '../../../../shared/ui/load-error.component';
+import { ProgressMeterComponent } from '../../components/progress-meter.component';
 
 @Component({
   selector: 'app-log-detail',
   imports: [
     LoadErrorComponent,
+    ProgressMeterComponent,
     RouterLink,
     NgIcon,
     HlmAlertDialogImports,

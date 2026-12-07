@@ -43,8 +43,13 @@
           <!-- The 3 most recent general actions of today (newest first). -->
           <p class="mt-2 text-sm font-medium">Hoy:</p>
           <ul class="list-disc pl-5 text-sm font-medium">
-            @for (name of cycle.todayGeneral.slice(0, 3); track name) {
-              <li>{{ name }}</li>
+            @for (item of cycle.todayGeneral.slice(0, 3); track item.name) {
+              <li>
+                {{ item.name }}
+                @if (item.progress) {
+                  · {{ item.progress }} %
+                }
+              </li>
             }
           </ul>
           @if (cycle.todayGeneral.length > 3) {
@@ -52,6 +57,18 @@
               +{{ cycle.todayGeneral.length - 3 }} más
             </p>
           }
+        }
+        @if (pending().length) {
+          <!-- Unfinished actions (PLAN §8, "Avance"), newest first. -->
+          <p class="mt-2 text-sm font-medium">Pendiente:</p>
+          <ul class="list-disc pl-5 text-sm">
+            @for (task of pending(); track $index) {
+              <li>
+                {{ task.name }} · {{ task.progress }} %,
+                {{ relativeDay(task.date).toLowerCase() }}
+              </li>
+            }
+          </ul>
         }
 
         <div class="mt-5 flex flex-col gap-2 sm:flex-row">

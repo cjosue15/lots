@@ -116,6 +116,7 @@ describe('activityOf', () => {
     lastLog: lastLog ? { name: 'Riego', date: lastLog, code: null } : null,
     todayGeneral: [],
     lastPhaseLog: null,
+    pending: [],
   });
 
   it('classifies lots by their last log', () => {

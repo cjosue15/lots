@@ -38,10 +38,30 @@ export interface CycleSummary {
   phase: PhaseRef | null;
   /** `code`: the action's key for the 3D view (null when it has none). */
   lastLog: { name: string; date: string; code: string | null } | null;
-  /** Today's logs without a phase (general actions), shown on that day only. */
-  todayGeneral: string[];
+  /**
+   * Today's logs without a phase (general actions), shown on that day only.
+   * `progress`: 1 to 99 while unfinished, null when finished.
+   */
+  todayGeneral: { name: string; progress: number | null }[];
   /** Last log with a phase: "Último" in the overview; the 3D worker falls back to it. */
-  lastPhaseLog: { name: string; date: string; code: string | null } | null;
+  lastPhaseLog: {
+    name: string;
+    date: string;
+    code: string | null;
+    progress: number | null;
+  } | null;
+  /** Unfinished actions not already in "Hoy" or "Último", newest first (PLAN §8, "Avance"). */
+  pending: PendingTask[];
+}
+
+/** An action left unfinished: its last log in the cycle has a progress below 100. */
+export interface PendingTask {
+  name: string;
+  /** 1 to 99. */
+  progress: number;
+  /** Day of that last log. */
+  date: string;
+  phase: PhaseRef | null;
 }
 
 export interface LotSummary {
@@ -64,6 +84,13 @@ export interface ActionLog {
   /** APPLICATION, IRRIGATION_MIX and SPRAY logs only; empty otherwise. */
   products: ApplicationProduct[];
   notes: string | null;
+  /** 1 to 99 while unfinished; null = finished (PLAN §8, "Avance"). */
+  progress: number | null;
+  /**
+   * The earlier log of the same action was left at this progress ("venía de
+   * 75 %"); null when not. Only in the lot, cycle and log detail screens.
+   */
+  continuesFrom: number | null;
   user: { id: string; displayName: string };
   edited: boolean;
   /** Voided logs stay in the history, crossed out, and no longer count (PLAN §9). */
@@ -96,7 +123,8 @@ export interface LotRef {
   greenhouse: { id: string; name: string };
 }
 
-export type ChangedField = 'name' | 'phase' | 'date' | 'details' | 'products' | 'notes' | 'voided';
+export type ChangedField =
+  'name' | 'phase' | 'date' | 'details' | 'products' | 'progress' | 'notes' | 'voided';
 
 /** What restoring a voided log would leave below zero (PLAN §9). */
 export interface RestorePreview {

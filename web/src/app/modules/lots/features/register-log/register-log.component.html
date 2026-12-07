@@ -122,6 +122,33 @@
                 <hlm-field-error validator="required">Elige la fecha.</hlm-field-error>
               </hlm-field>
 
+              <!-- "Avance" (PLAN §8): how far the action got, in total, not just today. -->
+              <fieldset class="flex flex-col gap-2">
+                <legend class="mb-2 text-sm font-medium">Avance</legend>
+                <div class="grid grid-cols-4 gap-2">
+                  @for (option of progressOptions; track option) {
+                    <label
+                      class="flex h-11 cursor-pointer items-center justify-center rounded-md border text-sm font-medium has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+                    >
+                      <input
+                        type="radio"
+                        class="sr-only"
+                        formControlName="progress"
+                        [value]="option"
+                      />
+                      {{ option === 100 ? 'Terminada' : option + ' %' }}
+                    </label>
+                  }
+                </div>
+                @if (continues(); as hint) {
+                  <p class="text-sm text-muted-foreground">{{ hint }}</p>
+                }
+                <p class="text-sm text-muted-foreground">
+                  Cuánto va en total. Si no se terminó, al registrar la misma acción otro día se
+                  continúa.
+                </p>
+              </fieldset>
+
               @if (detailType() === 'SPRAY') {
                 <!-- Required, and one for the whole log: not with the optional details. -->
                 <hlm-field>

@@ -24,7 +24,12 @@ describe('workerActionFor', () => {
 
 describe('lotWorkerAction', () => {
   const today = '2026-11-23';
-  const log = (code: string | null, date: string) => ({ name: code ?? 'Otra', date, code });
+  const log = (code: string | null, date: string) => ({
+    name: code ?? 'Otra',
+    date,
+    code,
+    progress: null,
+  });
   const phaseLog = log('cosecha', '2026-11-20');
   const phase = (order: number) => ({ name: 'Fase', order });
 

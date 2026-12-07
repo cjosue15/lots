@@ -17,7 +17,8 @@ import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { firstValueFrom, forkJoin, map, type Observable, switchMap, tap } from 'rxjs';
-import { todayInPeru } from '../../../../shared/peru-date';
+import { formatDay, todayInPeru } from '../../../../shared/peru-date';
+import { PROGRESS_OPTIONS, progressLabel } from '../../models/progress';
 import { DateFieldComponent } from '../../../../shared/ui/date-field.component';
 import {
   type ActionTemplate,
@@ -34,6 +35,7 @@ import {
   readProduct,
 } from '../../components/product-fields.component';
 import type {
+  ActionLog,
   ActionLogDetail,
   ApplicationProduct,
   DetailType,
@@ -55,6 +57,8 @@ interface FormContext {
   products: CatalogProduct[];
   /** Only when editing. */
   log: ActionLogDetail | null;
+  /** Logs of the lot's active cycle, newest first; only when creating. */
+  cycleLogs: ActionLog[];
 }
 
 /** Detail types whose logs carry products; on update `[]` clears them. */
@@ -131,6 +135,8 @@ export class RegisterLogComponent {
     result: [''],
     chemicalApplied: [''],
     fertilizerResult: [''],
+    /** "Avance" (PLAN §8): 25, 50, 75 or 100 (finished). */
+    progress: [100 as number],
     notes: [''],
   });
 
@@ -187,6 +193,20 @@ export class RegisterLogComponent {
     SPRAYERS[value as keyof typeof SPRAYERS] ?? '';
   protected readonly fertilizerLabel = (value: string) =>
     FERTILIZER_RESULTS[value as keyof typeof FERTILIZER_RESULTS] ?? '';
+
+  protected readonly progressOptions = PROGRESS_OPTIONS;
+  protected readonly progressLabel = progressLabel;
+
+  /**
+   * When creating: the selected action was left unfinished in this cycle, so
+   * this log continues it ("Continúa: 30 % el 5 dic").
+   */
+  protected readonly continues = computed(() => {
+    const id = this.actionId();
+    if (!id || id === OTHER) return null;
+    const last = this.data.value()?.cycleLogs.find((log) => log.actionId === id && !log.voided);
+    return last?.progress ? `Continúa: ${last.progress} % el ${formatDay(last.date)}` : null;
+  });
 
   protected readonly isOther = computed(() => this.actionId() === OTHER);
   protected readonly detailType = computed<DetailType>(
@@ -262,6 +282,7 @@ export class RegisterLogComponent {
           template,
           products,
           log,
+          cycleLogs: [],
         })),
         tap(({ log }) => this.fillForm(log)),
       );
@@ -274,6 +295,7 @@ export class RegisterLogComponent {
         template,
         products,
         log: null,
+        cycleLogs: lot.logs,
       })),
     );
   }
@@ -296,6 +318,7 @@ export class RegisterLogComponent {
       result: log.detailType === 'PEST_CHECK' ? text('result') : '',
       chemicalApplied: typeof chemical === 'boolean' ? (chemical ? 'yes' : 'no') : '',
       fertilizerResult: log.detailType === 'FERTILIZER_EVAL' ? text('result') : '',
+      progress: log.progress ?? 100,
       notes: log.notes ?? '',
     });
     const products = log.products.length ? log.products : this.legacyProduct(details);
@@ -350,7 +373,11 @@ export class RegisterLogComponent {
   /** PATCH body: every editable field, `null` clears it. */
   private buildUpdate(products: ProductInput[]): UpdateActionLog {
     const v = this.form.getRawValue();
-    const body: UpdateActionLog = { date: v.date, notes: v.notes.trim() || null };
+    const body: UpdateActionLog = {
+      date: v.date,
+      progress: v.progress < 100 ? v.progress : null,
+      notes: v.notes.trim() || null,
+    };
     if (this.isOther()) {
       body.name = v.otherName.trim();
       body.phaseId = v.otherPhaseId || null;
@@ -364,7 +391,11 @@ export class RegisterLogComponent {
   /** Sends only the fields of the selected action; empty fields are left out. */
   private buildBody(products: ProductInput[]): CreateActionLog {
     const v = this.form.getRawValue();
-    const body: CreateActionLog = { date: v.date, notes: v.notes.trim() || undefined };
+    const body: CreateActionLog = {
+      date: v.date,
+      progress: v.progress < 100 ? v.progress : undefined,
+      notes: v.notes.trim() || undefined,
+    };
 
     if (this.isOther()) {
       body.name = v.otherName.trim();
