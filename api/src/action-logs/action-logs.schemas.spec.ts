@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DetailType } from '../generated/prisma/client.js';
-import { detailSchemas } from './action-logs.schemas.js';
+import { detailSchemas, progressSchema } from './action-logs.schemas.js';
 
 describe('detailSchemas', () => {
   it('requires the sprayer of a fumigación', () => {
@@ -18,6 +18,20 @@ describe('detailSchemas', () => {
       (t) => t !== DetailType.SPRAY,
     )) {
       expect(detailSchemas[type].safeParse({}).success).toBe(true);
+    }
+  });
+});
+
+describe('progressSchema', () => {
+  it('stores a finished action (100 or null) as null', () => {
+    expect(progressSchema.parse(100)).toBeNull();
+    expect(progressSchema.parse(null)).toBeNull();
+    expect(progressSchema.parse(30)).toBe(30);
+  });
+
+  it('only takes whole numbers from 1 to 100', () => {
+    for (const value of [0, 101, 12.5, -5]) {
+      expect(progressSchema.safeParse(value).success).toBe(false);
     }
   });
 });

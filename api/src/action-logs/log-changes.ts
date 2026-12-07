@@ -25,6 +25,8 @@ export interface LogSnapshot {
   /** Missing in changes saved before products had their own table. */
   products?: ProductSnapshot[];
   notes: string | null;
+  /** Missing in changes saved before the field: read as null (finished). */
+  progress?: number | null;
   /** Only in a restore: the void it undid (before) and null (after). */
   voided?: VoidSnapshot | null;
 }
@@ -35,6 +37,7 @@ export type ChangedField =
   | 'date'
   | 'details'
   | 'products'
+  | 'progress'
   | 'notes'
   | 'voided';
 
@@ -50,6 +53,7 @@ const FIELDS: ReadonlyArray<[keyof LogSnapshot, ChangedField]> = [
   ['date', 'date'],
   ['details', 'details'],
   ['products', 'products'],
+  ['progress', 'progress'],
   ['notes', 'notes'],
   ['voided', 'voided'],
 ];

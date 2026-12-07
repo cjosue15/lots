@@ -51,6 +51,18 @@ export const productSchema = z
   }));
 export type ProductInput = z.output<typeof productSchema>;
 
+/**
+ * How far the action got (PLAN §8, "Avance"), cumulative: 1 to 100. 100 is
+ * stored as `null`, like logs from before the field: the action is finished.
+ */
+export const progressSchema = z
+  .number()
+  .int('El avance es un número entero')
+  .min(1, 'El avance va de 1 a 100')
+  .max(100, 'El avance va de 1 a 100')
+  .nullable()
+  .transform((value) => (value === null || value === 100 ? null : value));
+
 /** Only for APPLICATION, IRRIGATION_MIX and SPRAY actions. On update, `[]` removes every product. */
 const productsInput = z.array(productSchema).max(20, 'Hasta 20 productos por registro').optional();
 
@@ -66,6 +78,8 @@ export const createActionLogSchema = z
     date: daySchema.optional(),
     details: detailsInput,
     products: productsInput,
+    /** Leave it out (or 100) when the action was finished. */
+    progress: progressSchema.optional(),
     notes: optionalText(1000),
   })
   .refine((body) => body.actionId || body.name, {
@@ -81,6 +95,8 @@ export const updateActionLogSchema = z.object({
   date: daySchema.optional(),
   details: detailsInput,
   products: productsInput,
+  /** `null` or 100: finished. */
+  progress: progressSchema.optional(),
   notes: optionalText(1000).nullable(),
 });
 export type UpdateActionLog = z.infer<typeof updateActionLogSchema>;

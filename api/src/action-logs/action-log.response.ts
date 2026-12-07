@@ -12,6 +12,7 @@ export const actionLogSelect = {
   date: true,
   details: true,
   notes: true,
+  progress: true,
   products: {
     orderBy: { order: 'asc' },
     select: { productId: true, product: true, dose: true, doseUnit: true, method: true },
@@ -48,6 +49,14 @@ export interface ActionLogResponse {
     method: ApplicationMethod | null;
   }[];
   notes: string | null;
+  /** 1 to 99 while unfinished; null = finished (PLAN §8, "Avance"). */
+  progress: number | null;
+  /**
+   * The earlier log of the same action in the cycle was left at this
+   * progress ("venía de 75 %"); null when not. Only in the lot, cycle and log
+   * detail responses; null elsewhere.
+   */
+  continuesFrom: number | null;
   user: { id: string; displayName: string };
   edited: boolean;
   /** Voided logs stay in the history, crossed out, and no longer count (PLAN §9). */
@@ -60,7 +69,11 @@ export interface ActionLogResponse {
   updatedAt: Date;
 }
 
-export function toActionLogResponse(row: ActionLogRow, viewer: AuthUser): ActionLogResponse {
+export function toActionLogResponse(
+  row: ActionLogRow,
+  viewer: AuthUser,
+  continuesFrom: number | null = null,
+): ActionLogResponse {
   return {
     id: row.id,
     cycleId: row.cycleId,
@@ -72,6 +85,8 @@ export function toActionLogResponse(row: ActionLogRow, viewer: AuthUser): Action
     details: row.details,
     products: row.products,
     notes: row.notes,
+    progress: row.progress,
+    continuesFrom,
     user: row.user,
     edited: row._count.changes > 0,
     voided: row.voidedAt

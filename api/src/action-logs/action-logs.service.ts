@@ -120,6 +120,7 @@ export class ActionLogsService {
         date: toDbDate(date),
         details: details ?? Prisma.DbNull,
         notes: body.notes ?? null,
+        progress: body.progress ?? null,
         userId: user.id,
         products: {
           create: products.map((row, order) =>
@@ -162,6 +163,7 @@ export class ActionLogsService {
       date: fromDbDate(log.date),
       details: log.details,
       products: log.products.map(toSnapshot),
+      progress: log.progress,
       notes: log.notes,
     };
     const after = { ...before };
@@ -202,6 +204,7 @@ export class ActionLogsService {
       }
     }
     if (body.notes !== undefined) after.notes = body.notes ?? null;
+    if (body.progress !== undefined) after.progress = body.progress;
     if (!rows && after.date !== before.date && log.products.length) {
       rows = await this.reapply(log.products, after.date, greenhouseId);
     }
@@ -232,6 +235,7 @@ export class ActionLogsService {
           date: toDbDate(after.date),
           details: (after.details as Prisma.InputJsonValue | null) ?? Prisma.DbNull,
           notes: after.notes,
+          progress: after.progress,
           products: rows
             ? {
                 deleteMany: {},
@@ -450,7 +454,7 @@ export class ActionLogsService {
 
     const { cycle } = row;
     return {
-      ...toActionLogResponse(row, user),
+      ...toActionLogResponse(row, user, await this.continuesFrom(row)),
       lot: cycle.lot,
       cycle: {
         id: cycle.id,
@@ -470,6 +474,36 @@ export class ActionLogsService {
         ),
       })),
     };
+  }
+
+  /**
+   * Progress of the earlier log of the same action in the cycle, when it was
+   * left unfinished ("venía de 75 %", PLAN §8). Same rule as the lot's
+   * timeline: voided logs don't count as the earlier one.
+   */
+  private async continuesFrom(log: {
+    id: string;
+    cycleId: string;
+    actionId: string | null;
+    name: string;
+    phase: { id: string } | null;
+    date: Date;
+    createdAt: Date;
+  }): Promise<number | null> {
+    const earlier = await this.prisma.actionLog.findFirst({
+      where: {
+        cycleId: log.cycleId,
+        voidedAt: null,
+        id: { not: log.id },
+        ...(log.actionId
+          ? { actionId: log.actionId }
+          : { actionId: null, name: log.name, phaseId: log.phase?.id ?? null }),
+        OR: [{ date: { lt: log.date } }, { date: log.date, createdAt: { lt: log.createdAt } }],
+      },
+      orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+      select: { progress: true },
+    });
+    return earlier?.progress ?? null;
   }
 
   /**

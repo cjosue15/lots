@@ -23,6 +23,7 @@ import {
 } from '../common/peru-date.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { currentPhase, type PhaseRef } from './current-phase.js';
+import { continuesFrom, type OpenTask, openTasks, taskKey } from './open-tasks.js';
 
 export interface CycleSummary {
   id: string;
@@ -39,12 +40,24 @@ export interface CycleSummary {
    * without one), newest first, so they can be shown next to the phase on
    * that day only.
    */
-  todayGeneral: string[];
+  todayGeneral: { name: string; progress: number | null }[];
   /**
    * Last log with a phase: what the overview shows as "Último", and what the
    * 3D worker goes back to once a general action is no longer today's.
+   * `progress`: 1 to 99 while unfinished, null when finished.
    */
-  lastPhaseLog: { name: string; date: string; code: string | null } | null;
+  lastPhaseLog: {
+    name: string;
+    date: string;
+    code: string | null;
+    progress: number | null;
+  } | null;
+  /**
+   * Actions left unfinished (PLAN §8, "Avance") that are not already shown in
+   * "Hoy" or "Último", newest first. One goes away when the same action is
+   * registered again.
+   */
+  pending: OpenTask[];
 }
 
 export interface LotSummary {
@@ -87,8 +100,10 @@ const activeCycleInclude = {
       where: { voidedAt: null },
       orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
       select: {
+        actionId: true,
         name: true,
         date: true,
+        progress: true,
         phase: { select: { order: true, name: true } },
         action: { select: { code: true } },
       },
@@ -143,7 +158,7 @@ export class LotsService {
 
     return {
       ...summary,
-      logs: logs.map((row) => toActionLogResponse(row, viewer)),
+      logs: withContinuation(logs, viewer),
       cycles: cycles.map((cycle) => this.toHistoryItem(cycle, today)),
     };
   }
@@ -173,7 +188,7 @@ export class LotsService {
       ...this.toHistoryItem(cycle, todayInPeru()),
       lot: cycle.lot,
       phase: currentPhase(cycle.actionLogs.filter((log) => !log.voidedAt)),
-      logs: cycle.actionLogs.map((row) => toActionLogResponse(row, viewer)),
+      logs: withContinuation(cycle.actionLogs, viewer),
     };
   }
 
@@ -285,8 +300,28 @@ export class LotsService {
 
   private toSummary(lot: LotWithActiveCycle, today: string): LotSummary {
     const cycle = lot.cycles[0];
-    const last = cycle?.actionLogs[0];
-    const lastPhase = cycle?.actionLogs.find((log) => log.phase);
+    const logs = (cycle?.actionLogs ?? []).map((log) => ({ ...log, date: fromDbDate(log.date) }));
+    const last = logs[0];
+    const lastPhase = logs.find((log) => log.phase);
+    const open = openTasks(logs);
+    const progressOf = (log: (typeof logs)[number]) => open.get(taskKey(log))?.progress ?? null;
+
+    // Today's general actions, one per action (the newest), and the keys they cover.
+    const todayKeys = new Set<string>();
+    const todayGeneral: CycleSummary['todayGeneral'] = [];
+    for (const log of logs) {
+      if (log.phase || log.date !== today) continue;
+      const key = taskKey(log);
+      if (todayKeys.has(key)) continue;
+      todayKeys.add(key);
+      // "Otra acción" may repeat a template action's name: show it once.
+      if (!todayGeneral.some((item) => item.name === log.name)) {
+        todayGeneral.push({ name: log.name, progress: progressOf(log) });
+      }
+    }
+    if (lastPhase) todayKeys.add(taskKey(lastPhase));
+    const pending = [...open].flatMap(([key, task]) => (todayKeys.has(key) ? [] : [task]));
+
     return {
       id: lot.id,
       number: lot.number,
@@ -299,28 +334,29 @@ export class LotsService {
             days: daysBetween(fromDbDate(cycle.startDate), today),
             phase: currentPhase(cycle.actionLogs),
             lastLog: last
-              ? {
-                  name: last.name,
-                  date: fromDbDate(last.date),
-                  code: last.action?.code ?? null,
-                }
+              ? { name: last.name, date: last.date, code: last.action?.code ?? null }
               : null,
             lastPhaseLog: lastPhase
               ? {
                   name: lastPhase.name,
-                  date: fromDbDate(lastPhase.date),
+                  date: lastPhase.date,
                   code: lastPhase.action?.code ?? null,
+                  progress: lastPhase.progress,
                 }
               : null,
-            todayGeneral: [
-              ...new Set(
-                cycle.actionLogs
-                  .filter((log) => !log.phase && fromDbDate(log.date) === today)
-                  .map((log) => log.name),
-              ),
-            ],
+            todayGeneral,
+            pending,
           }
         : null,
     };
   }
+}
+
+/** A cycle's logs (newest first) with the progress each one continued from. */
+function withContinuation(
+  rows: Prisma.ActionLogGetPayload<{ select: typeof actionLogSelect }>[],
+  viewer: AuthUser,
+): ActionLogResponse[] {
+  const from = continuesFrom(rows.map((row) => ({ ...row, voided: !!row.voidedAt })));
+  return rows.map((row) => toActionLogResponse(row, viewer, from.get(row.id) ?? null));
 }
