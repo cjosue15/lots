@@ -23,10 +23,11 @@ const {
  */
 type ActionSeed = [code: string, name: string, detailType: DetailType, inactive?: boolean];
 
-const GREENHOUSES: [name: string, lots: number][] = [
-  ['El Dorado', 3],
-  ['Bungalows', 12],
-  ['Carmen Alto', 9],
+/** `cylinders`: fertilizer cylinders on its injectors (PLAN §15). */
+const GREENHOUSES: [name: string, lots: number, cylinders: number][] = [
+  ['El Dorado', 3, 4],
+  ['Bungalows', 12, 9],
+  ['Carmen Alto', 9, 4],
 ];
 
 /**
@@ -155,11 +156,11 @@ async function ensureAction(
 }
 
 async function main() {
-  for (const [name, lotCount] of GREENHOUSES) {
+  for (const [name, lotCount, cylinders] of GREENHOUSES) {
     const greenhouse = await prisma.greenhouse.upsert({
       where: { name },
       update: {},
-      create: { name },
+      create: { name, cylinders },
     });
     for (let number = 1; number <= lotCount; number++) {
       await prisma.lot.upsert({

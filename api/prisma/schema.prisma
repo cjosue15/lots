@@ -70,13 +70,17 @@ enum ApplicationMethod {
 }
 
 model Greenhouse {
-  id   String @id @default(uuid())
-  name String @unique
+  id        String @id @default(uuid())
+  name      String @unique
+  /// Fertilizer cylinders of 1000 L on its injectors (PLAN §15), numbered 1 to cylinders.
+  cylinders Int    @default(0)
 
   lots            Lot[]
   stockMovements  StockMovement[]
   productMinimums ProductGreenhouse[]
   access          GreenhouseAccess[]
+  mixes           Mix[]
+  mixApplications MixApplication[]
 }
 
 /// Greenhouses an engineer sees (PLAN §4), by email so it can be set before
@@ -142,7 +146,6 @@ model Cycle {
   lot        Lot         @relation(fields: [lotId], references: [id])
   createdBy  User        @relation(fields: [createdById], references: [id])
   actionLogs ActionLog[]
-  mixes      Mix[]
 
   @@unique([lotId, number])
 }
@@ -150,39 +153,38 @@ model Cycle {
 /// What was done on a given day. name and phaseId are copied from the action
 /// so editing the template never alters history. actionId null = "Otra acción".
 model ActionLog {
-  id         String    @id @default(uuid())
-  cycleId    String
-  actionId   String?
-  name       String
-  phaseId    String?
-  date       DateTime  @db.Date
-  details    Json?
-  notes      String?
+  id               String    @id @default(uuid())
+  cycleId          String
+  actionId         String?
+  name             String
+  phaseId          String?
+  date             DateTime  @db.Date
+  details          Json?
+  notes            String?
   /// How far the action got, 1 to 99 (PLAN §8, "Avance"); null = finished. Cumulative: the
   /// next log of the same action in the cycle continues it.
-  progress   Int?
-  /// MIX_APPLICATION: the mix applied and how many of its liters (PLAN §15).
-  mixId      String?
-  mixLiters  Float?
-  userId     String
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  progress         Int?
+  /// MIX_APPLICATION: the greenhouse application this log is one lot of (PLAN §15).
+  mixApplicationId String?
+  userId           String
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
   /// Set when the log is voided (PLAN §9): it stays in the history, crossed out, and no longer counts.
-  voidedAt   DateTime?
-  voidedById String?
-  voidReason String?
+  voidedAt         DateTime?
+  voidedById       String?
+  voidReason       String?
 
-  cycle    Cycle              @relation(fields: [cycleId], references: [id])
-  action   Action?            @relation(fields: [actionId], references: [id])
-  phase    Phase?             @relation(fields: [phaseId], references: [id])
-  user     User               @relation("LogAuthor", fields: [userId], references: [id])
-  voidedBy User?              @relation("LogVoider", fields: [voidedById], references: [id])
-  changes  ActionLogChange[]
-  products ActionLogProduct[]
-  mix      Mix?               @relation(fields: [mixId], references: [id])
+  cycle          Cycle              @relation(fields: [cycleId], references: [id])
+  action         Action?            @relation(fields: [actionId], references: [id])
+  phase          Phase?             @relation(fields: [phaseId], references: [id])
+  user           User               @relation("LogAuthor", fields: [userId], references: [id])
+  voidedBy       User?              @relation("LogVoider", fields: [voidedById], references: [id])
+  changes        ActionLogChange[]
+  products       ActionLogProduct[]
+  mixApplication MixApplication?    @relation(fields: [mixApplicationId], references: [id])
 
   @@index([cycleId, date])
-  @@index([mixId])
+  @@index([mixApplicationId])
 }
 
 /// Products used in an APPLICATION log, in the order they were entered.
@@ -323,14 +325,16 @@ model StockMovement {
   @@index([transferId])
 }
 
-/// A mix prepared for one lot (PLAN §15, «Fertilización»): products of the
-/// forMixes category in waterLiters of water, applied by parts with
-/// MIX_APPLICATION logs. Its balance is never stored: waterLiters minus the
-/// liters of its logs not voided, and 0 once discarded.
+/// One filling of a greenhouse cylinder (PLAN §15, «Fertilización»): products
+/// of the forMixes category in waterLiters of water, used by parts in
+/// applications. Its balance is never stored: waterLiters minus the liters of
+/// its applications not voided, and 0 once discarded. A cylinder holds one mix
+/// with a balance at a time.
 model Mix {
   id            String    @id @default(uuid())
-  /// The lot's active cycle when it was prepared.
-  cycleId       String
+  greenhouseId  String
+  /// 1 to the greenhouse's cylinders.
+  cylinder      Int
   date          DateTime  @db.Date
   waterLiters   Float
   notes         String?
@@ -340,19 +344,59 @@ model Mix {
   /// «Descartar resto»: what was left was thrown away; it leaves the list.
   discardedAt   DateTime?
   discardedById String?
-  /// Voided like a log (PLAN §9): its kilos go back to stock. Only without logs in force.
+  /// Voided like a log (PLAN §9): its kilos go back to stock. Only without applications in force.
   voidedAt      DateTime?
   voidedById    String?
   voidReason    String?
 
-  cycle       Cycle        @relation(fields: [cycleId], references: [id])
-  user        User         @relation("MixAuthor", fields: [userId], references: [id])
-  discardedBy User?        @relation("MixDiscarder", fields: [discardedById], references: [id])
-  voidedBy    User?        @relation("MixVoider", fields: [voidedById], references: [id])
+  greenhouse  Greenhouse               @relation(fields: [greenhouseId], references: [id])
+  user        User                     @relation("MixAuthor", fields: [userId], references: [id])
+  discardedBy User?                    @relation("MixDiscarder", fields: [discardedById], references: [id])
+  voidedBy    User?                    @relation("MixVoider", fields: [voidedById], references: [id])
   products    MixProduct[]
-  actionLogs  ActionLog[]
+  uses        MixApplicationCylinder[]
 
-  @@index([cycleId, date])
+  @@index([greenhouseId, cylinder, date])
+}
+
+/// A «Fertilización» of a greenhouse (PLAN §15): liters taken from some of its
+/// cylinders on a date, for the lots chosen, which are not split among them.
+/// Each lot gets a MIX_APPLICATION log; they are edited and voided with it.
+model MixApplication {
+  id           String    @id @default(uuid())
+  greenhouseId String
+  date         DateTime  @db.Date
+  notes        String?
+  userId       String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  /// Voids its logs too; its liters go back to the cylinders.
+  voidedAt     DateTime?
+  voidedById   String?
+  voidReason   String?
+
+  greenhouse Greenhouse               @relation(fields: [greenhouseId], references: [id])
+  user       User                     @relation("MixApplicationAuthor", fields: [userId], references: [id])
+  voidedBy   User?                    @relation("MixApplicationVoider", fields: [voidedById], references: [id])
+  cylinders  MixApplicationCylinder[]
+  actionLogs ActionLog[]
+
+  @@index([greenhouseId, date])
+}
+
+/// Liters an application took from one cylinder's mix: its balance before
+/// minus the level read with the dipstick after.
+model MixApplicationCylinder {
+  id            String @id @default(uuid())
+  applicationId String
+  mixId         String
+  liters        Float
+
+  application MixApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  mix         Mix            @relation(fields: [mixId], references: [id])
+
+  @@unique([applicationId, mixId])
+  @@index([mixId])
 }
 
 /// One product of a mix, in the order entered. kilos leave the lot's greenhouse
@@ -396,12 +440,14 @@ model User {
   email       String
   createdAt   DateTime @default(now())
 
-  cycles         Cycle[]
-  actionLogs     ActionLog[]       @relation("LogAuthor")
-  voidedLogs     ActionLog[]       @relation("LogVoider")
-  changes        ActionLogChange[]
-  stockMovements StockMovement[]
-  mixes          Mix[]             @relation("MixAuthor")
-  discardedMixes Mix[]             @relation("MixDiscarder")
-  voidedMixes    Mix[]             @relation("MixVoider")
+  cycles                Cycle[]
+  actionLogs            ActionLog[]       @relation("LogAuthor")
+  voidedLogs            ActionLog[]       @relation("LogVoider")
+  changes               ActionLogChange[]
+  stockMovements        StockMovement[]
+  mixes                 Mix[]             @relation("MixAuthor")
+  discardedMixes        Mix[]             @relation("MixDiscarder")
+  voidedMixes           Mix[]             @relation("MixVoider")
+  mixApplications       MixApplication[]  @relation("MixApplicationAuthor")
+  voidedMixApplications MixApplication[]  @relation("MixApplicationVoider")
 }
