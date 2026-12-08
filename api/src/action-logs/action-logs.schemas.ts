@@ -25,6 +25,8 @@ export const detailSchemas = {
   [DetailType.FERTILIZER_EVAL]: z.object({
     result: z.enum(['WORKED', 'CHANGE']).optional(),
   }),
+  // The mix and its liters go in their own columns (ActionLog.mixId, mixLiters), not here.
+  [DetailType.MIX_APPLICATION]: z.object({}),
 } satisfies Record<DetailType, z.ZodType>;
 
 const detailsInput = z.record(z.string(), z.unknown()).nullable().optional();

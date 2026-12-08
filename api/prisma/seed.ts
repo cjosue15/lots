@@ -14,10 +14,14 @@ const {
   SPRAY,
   PEST_CHECK,
   FERTILIZER_EVAL,
+  MIX_APPLICATION,
 } = DetailType;
 
-/** `code` links the action to its 3D animation (web farm-map/scene/workers). */
-type ActionSeed = [code: string, name: string, detailType: DetailType];
+/**
+ * `code` links the action to its 3D animation (web farm-map/scene/workers).
+ * `inactive` creates it turned off in Plantilla; the seed never changes it later.
+ */
+type ActionSeed = [code: string, name: string, detailType: DetailType, inactive?: boolean];
 
 const GREENHOUSES: [name: string, lots: number][] = [
   ['El Dorado', 3],
@@ -119,10 +123,15 @@ const GENERAL_ACTIONS: ActionSeed[] = [
   ['control-calidad', 'Control de calidad', NONE],
   // Daily or every other day from Crecimiento on: it doesn't move the phase.
   ['limpiar-planta', 'Limpiar la planta', NONE],
+  // Applies liters of a mix prepared for the lot (PLAN §15). In preview: off until it is ready.
+  ['fertilizacion', 'Fertilización', MIX_APPLICATION, true],
 ];
 
 /** Initial product categories (PLAN §14); the admin can add more. */
 const PRODUCT_CATEGORIES = ['Fertilizante'];
+
+/** The category of the products mixes are prepared with (PLAN §15): the existing Fertilizante. */
+const MIX_CATEGORY = 'Fertilizante';
 
 /**
  * Creates the action if it does not exist yet (phaseId can be null, so no
@@ -130,7 +139,7 @@ const PRODUCT_CATEGORIES = ['Fertilizante'];
  */
 async function ensureAction(
   phaseId: string | null,
-  [code, name, detailType]: ActionSeed,
+  [code, name, detailType, inactive]: ActionSeed,
   order: number,
 ) {
   // By code first, so actions renamed later are not created again.
@@ -140,7 +149,7 @@ async function ensureAction(
     await prisma.action.update({ where: { id: existing.id }, data: { code } });
   } else {
     await prisma.action.create({
-      data: { phaseId, name, code, order, detailType },
+      data: { phaseId, name, code, order, detailType, active: !inactive },
     });
   }
 }
@@ -181,6 +190,15 @@ async function main() {
       where: { name },
       update: {},
       create: { name },
+    });
+  }
+
+  // Marked by flag, not by name, so the admin can rename it.
+  if (!(await prisma.productCategory.findFirst({ where: { forMixes: true } }))) {
+    await prisma.productCategory.upsert({
+      where: { name: MIX_CATEGORY },
+      update: { forMixes: true },
+      create: { name: MIX_CATEGORY, forMixes: true },
     });
   }
 

@@ -23,6 +23,7 @@ enum DetailType {
   SPRAY // fumigación: products (ActionLogProduct), always sprayed
   PEST_CHECK // result, chemicalApplied
   FERTILIZER_EVAL // result: WORKED | CHANGE
+  MIX_APPLICATION // liters of one of the lot's mixes (ActionLog.mixId, mixLiters), PLAN §15
 }
 
 /// Units for doses and stock. Products are measured in L, KG or G; a dose can
@@ -45,6 +46,8 @@ enum StockMovementType {
   ADJUSTMENT
   /// Half of a transfer between greenhouses: negative in the origin, positive in the destination.
   TRANSFER
+  /// Kilos taken out for a mix (PLAN §15), on the mix's date; removed with the mix product.
+  MIX
 }
 
 /// How an ingredient's concentration is written on the label (PLAN §14).
@@ -139,6 +142,7 @@ model Cycle {
   lot        Lot         @relation(fields: [lotId], references: [id])
   createdBy  User        @relation(fields: [createdById], references: [id])
   actionLogs ActionLog[]
+  mixes      Mix[]
 
   @@unique([lotId, number])
 }
@@ -157,6 +161,9 @@ model ActionLog {
   /// How far the action got, 1 to 99 (PLAN §8, "Avance"); null = finished. Cumulative: the
   /// next log of the same action in the cycle continues it.
   progress   Int?
+  /// MIX_APPLICATION: the mix applied and how many of its liters (PLAN §15).
+  mixId      String?
+  mixLiters  Float?
   userId     String
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
@@ -172,8 +179,10 @@ model ActionLog {
   voidedBy User?              @relation("LogVoider", fields: [voidedById], references: [id])
   changes  ActionLogChange[]
   products ActionLogProduct[]
+  mix      Mix?               @relation(fields: [mixId], references: [id])
 
   @@index([cycleId, date])
+  @@index([mixId])
 }
 
 /// Products used in an APPLICATION log, in the order they were entered.
@@ -199,9 +208,12 @@ model ActionLogProduct {
 
 /// Químico, Fertilizante, Foliar… A product can be in several.
 model ProductCategory {
-  id     String  @id @default(uuid())
-  name   String  @unique
-  active Boolean @default(true)
+  id       String  @id @default(uuid())
+  name     String  @unique
+  active   Boolean @default(true)
+  /// The category of the products a mix is prepared with («Fertilizante», PLAN §15), so
+  /// the filter does not depend on its name.
+  forMixes Boolean @default(false)
 
   products ProductCategoryLink[]
 }
@@ -236,12 +248,13 @@ model Product {
   movements    StockMovement[]
   applications ActionLogProduct[]
   minimums     ProductGreenhouse[]
+  mixes        MixProduct[]
 }
 
 /// One active ingredient of a product ("Nitrógeno 11 %"), in the order entered.
 model ProductIngredient {
-  productId     String
-  ingredientId  String
+  productId         String
+  ingredientId      String
   /// As written on the label, in `concentrationUnit`; null when not recorded.
   concentration     Float?
   /// Set whenever concentration is.
@@ -294,6 +307,8 @@ model StockMovement {
   actionLogProductId String?           @unique
   /// Set on TRANSFER: the same id on its two movements, which are voided together.
   transferId         String?
+  /// Set on MIX; removed with the mix product.
+  mixProductId       String?           @unique
   reason             String?
   userId             String
   createdAt          DateTime          @default(now())
@@ -301,10 +316,60 @@ model StockMovement {
   product          Product           @relation(fields: [productId], references: [id])
   greenhouse       Greenhouse        @relation(fields: [greenhouseId], references: [id])
   actionLogProduct ActionLogProduct? @relation(fields: [actionLogProductId], references: [id], onDelete: Cascade)
+  mixProduct       MixProduct?       @relation(fields: [mixProductId], references: [id], onDelete: Cascade)
   user             User              @relation(fields: [userId], references: [id])
 
   @@index([productId, greenhouseId, date])
   @@index([transferId])
+}
+
+/// A mix prepared for one lot (PLAN §15, «Fertilización»): products of the
+/// forMixes category in waterLiters of water, applied by parts with
+/// MIX_APPLICATION logs. Its balance is never stored: waterLiters minus the
+/// liters of its logs not voided, and 0 once discarded.
+model Mix {
+  id            String    @id @default(uuid())
+  /// The lot's active cycle when it was prepared.
+  cycleId       String
+  date          DateTime  @db.Date
+  waterLiters   Float
+  notes         String?
+  userId        String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  /// «Descartar resto»: what was left was thrown away; it leaves the list.
+  discardedAt   DateTime?
+  discardedById String?
+  /// Voided like a log (PLAN §9): its kilos go back to stock. Only without logs in force.
+  voidedAt      DateTime?
+  voidedById    String?
+  voidReason    String?
+
+  cycle       Cycle        @relation(fields: [cycleId], references: [id])
+  user        User         @relation("MixAuthor", fields: [userId], references: [id])
+  discardedBy User?        @relation("MixDiscarder", fields: [discardedById], references: [id])
+  voidedBy    User?        @relation("MixVoider", fields: [voidedById], references: [id])
+  products    MixProduct[]
+  actionLogs  ActionLog[]
+
+  @@index([cycleId, date])
+}
+
+/// One product of a mix, in the order entered. kilos leave the lot's greenhouse
+/// stock with a MIX movement on the mix's date.
+model MixProduct {
+  id        String @id @default(uuid())
+  mixId     String
+  order     Int
+  productId String
+  kilos     Float
+
+  mix      Mix            @relation(fields: [mixId], references: [id], onDelete: Cascade)
+  product  Product        @relation(fields: [productId], references: [id])
+  movement StockMovement?
+
+  @@index([mixId])
+  @@index([productId])
 }
 
 /// Audit trail: one row per edit, written in the same transaction.
@@ -336,4 +401,7 @@ model User {
   voidedLogs     ActionLog[]       @relation("LogVoider")
   changes        ActionLogChange[]
   stockMovements StockMovement[]
+  mixes          Mix[]             @relation("MixAuthor")
+  discardedMixes Mix[]             @relation("MixDiscarder")
+  voidedMixes    Mix[]             @relation("MixVoider")
 }
