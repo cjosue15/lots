@@ -404,19 +404,19 @@ describe('MixesService.discard', () => {
     expect(result).toMatchObject({ appliedLiters: 300, remainingLiters: 0 });
   });
 
-  it("lets an admin discard someone else's mix, but not an engineer", async () => {
+  it("lets anyone of the greenhouse discard someone else's mix", async () => {
     const { prisma, service } = setup();
     prisma.mix.findUnique.mockResolvedValue(
       withCycle({ user: { id: 'u2', displayName: 'Luis' } }),
     );
-    await expect(service.discard('m1', engineer)).rejects.toThrow(
-      ForbiddenException,
-    );
-
     prisma.mix.update.mockResolvedValue(mixRow({ discardedAt: new Date() }));
-    await expect(service.discard('m1', admin)).resolves.toMatchObject({
+    await expect(service.discard('m1', engineer)).resolves.toMatchObject({
       remainingLiters: 0,
     });
+
+    await expect(
+      service.discard('m1', { ...engineer, greenhouseIds: ['g2'] }),
+    ).rejects.toThrow(ForbiddenException);
   });
 
   it('refuses a mix already used up', async () => {

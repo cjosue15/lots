@@ -300,12 +300,8 @@ export class MixesService {
       select: mixSelect,
     });
     if (!mix) throw new NotFoundException('El llenado no existe');
+    // The cylinders are shared: anyone working in the greenhouse can empty one.
     assertGreenhouse(user, mix.greenhouseId);
-    if (!canChange(mix.user.id, user)) {
-      throw new ForbiddenException(
-        'Solo puedes descartar el resto de tus propios llenados',
-      );
-    }
     if (mix.voidedAt) throw new ConflictException('El llenado está anulado');
     if (mix.discardedAt)
       throw new ConflictException('El resto del cilindro ya se descartó');

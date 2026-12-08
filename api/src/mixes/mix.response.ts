@@ -67,7 +67,10 @@ export interface MixResponse {
   voided: { at: Date; reason: string; user: Person | null } | null;
   /** Its author or an admin, while it has no applications in force and is neither voided nor discarded. */
   canEdit: boolean;
-  /** Its author or an admin, while something is left. */
+  /**
+   * Anyone who sees its greenhouse, while something is left: the cylinders are
+   * shared, so whoever finds leftover mix can empty it to fill it again.
+   */
   canDiscard: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -121,7 +124,7 @@ export function toMixResponse(row: MixRow, viewer: AuthUser): MixResponse {
       !row.discardedAt &&
       applications === 0 &&
       canChange(row.user.id, viewer),
-    canDiscard: remainingLiters > 0 && canChange(row.user.id, viewer),
+    canDiscard: remainingLiters > 0,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
