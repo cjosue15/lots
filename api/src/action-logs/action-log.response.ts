@@ -1,7 +1,32 @@
 import type { ApplicationMethod, DoseUnit, Prisma } from '../generated/prisma/client.js';
 import type { AuthUser } from '../auth/auth-user.js';
 import { fromDbDate } from '../common/peru-date.js';
+import { round } from '../products/units.js';
 import type { FieldChange } from './log-changes.js';
+
+/** A «Fertilización» as each of its logs shows it (PLAN §15). */
+export interface MixApplicationSummary {
+  id: string;
+  /** Taken from all its cylinders, for all its lots together. */
+  liters: number;
+  cylinders: { cylinder: number; liters: number }[];
+  /** Numbers of its lots, the log's own included. */
+  lots: number[];
+}
+
+export function toMixApplicationSummary(app: {
+  id: string;
+  cylinders: { liters: number; mix: { cylinder: number } }[];
+  actionLogs: { cycle: { lot: { number: number } } }[];
+}): MixApplicationSummary {
+  const cylinders = app.cylinders.map((c) => ({ cylinder: c.mix.cylinder, liters: c.liters }));
+  return {
+    id: app.id,
+    liters: round(cylinders.reduce((sum, c) => sum + c.liters, 0)),
+    cylinders,
+    lots: app.actionLogs.map((log) => log.cycle.lot.number),
+  };
+}
 
 /** Prisma `select` shared by every query that returns logs. */
 export const actionLogSelect = {
@@ -13,8 +38,19 @@ export const actionLogSelect = {
   details: true,
   notes: true,
   progress: true,
-  mixLiters: true,
-  mix: { select: { id: true, date: true } },
+  mixApplication: {
+    select: {
+      id: true,
+      cylinders: {
+        orderBy: { mix: { cylinder: 'asc' } },
+        select: { liters: true, mix: { select: { cylinder: true } } },
+      },
+      actionLogs: {
+        orderBy: { cycle: { lot: { number: 'asc' } } },
+        select: { cycle: { select: { lot: { select: { number: true } } } } },
+      },
+    },
+  },
   products: {
     orderBy: { order: 'asc' },
     select: { productId: true, product: true, dose: true, doseUnit: true, method: true },
@@ -50,8 +86,11 @@ export interface ActionLogResponse {
     doseUnit: DoseUnit | null;
     method: ApplicationMethod | null;
   }[];
-  /** MIX_APPLICATION only: the mix applied (named by its date) and how many liters (PLAN §15). */
-  mix: { id: string; date: string; liters: number } | null;
+  /**
+   * MIX_APPLICATION only: the greenhouse application the log is one lot of
+   * (PLAN §15). Its liters are for all its lots together, not split.
+   */
+  mixApplication: MixApplicationSummary | null;
   notes: string | null;
   /** 1 to 99 while unfinished; null = finished (PLAN §8, "Avance"). */
   progress: number | null;
@@ -88,9 +127,7 @@ export function toActionLogResponse(
     date: fromDbDate(row.date),
     details: row.details,
     products: row.products,
-    mix: row.mix
-      ? { id: row.mix.id, date: fromDbDate(row.mix.date), liters: row.mixLiters ?? 0 }
-      : null,
+    mixApplication: row.mixApplication && toMixApplicationSummary(row.mixApplication),
     notes: row.notes,
     progress: row.progress,
     continuesFrom,
@@ -99,8 +136,9 @@ export function toActionLogResponse(
     voided: row.voidedAt
       ? { at: row.voidedAt, reason: row.voidReason ?? '', user: row.voidedBy }
       : null,
-    canEdit: !row.voidedAt && canChange(row.user.id, viewer),
-    canRestore: !!row.voidedAt && canChange(row.user.id, viewer),
+    // A fertilization's logs change with it, from the greenhouse's cylinders.
+    canEdit: !row.voidedAt && !row.mixApplication && canChange(row.user.id, viewer),
+    canRestore: !!row.voidedAt && !row.mixApplication && canChange(row.user.id, viewer),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

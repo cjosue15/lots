@@ -25,7 +25,7 @@ export const detailSchemas = {
   [DetailType.FERTILIZER_EVAL]: z.object({
     result: z.enum(['WORKED', 'CHANGE']).optional(),
   }),
-  // The mix and its liters go in their own columns (ActionLog.mixId, mixLiters), not here.
+  // Written by its greenhouse application (MixApplication, PLAN §15), never through logs.
   [DetailType.MIX_APPLICATION]: z.object({}),
 } satisfies Record<DetailType, z.ZodType>;
 
@@ -68,15 +68,6 @@ export const progressSchema = z
 /** Only for APPLICATION, IRRIGATION_MIX and SPRAY actions. On update, `[]` removes every product. */
 const productsInput = z.array(productSchema).max(20, 'Hasta 20 productos por registro').optional();
 
-/** Only for MIX_APPLICATION («Fertilización», PLAN §15): one of the cycle's mixes. */
-const mixIdInput = z.uuid('Elige el preparado').optional();
-/** Liters of the mix applied that day. */
-const mixLitersInput = z
-  .number()
-  .positive('Los litros aplicados deben ser mayores que 0')
-  .max(1_000_000)
-  .optional();
-
 export const createActionLogSchema = z
   .object({
     /** Template action. Leave it out for "Otra acción". */
@@ -89,8 +80,6 @@ export const createActionLogSchema = z
     date: daySchema.optional(),
     details: detailsInput,
     products: productsInput,
-    mixId: mixIdInput,
-    mixLiters: mixLitersInput,
     /** Leave it out (or 100) when the action was finished. */
     progress: progressSchema.optional(),
     notes: optionalText(1000),
@@ -108,8 +97,6 @@ export const updateActionLogSchema = z.object({
   date: daySchema.optional(),
   details: detailsInput,
   products: productsInput,
-  mixId: mixIdInput,
-  mixLiters: mixLitersInput,
   /** `null` or 100: finished. */
   progress: progressSchema.optional(),
   notes: optionalText(1000).nullable(),

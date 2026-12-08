@@ -28,7 +28,9 @@ const voidedRow = (voidedBy: { id: string; displayName: string }) => ({
   _count: { changes: 0 },
 });
 
-function setup(log: { userId: string; voidedAt: Date | null } | null) {
+function setup(
+  log: { userId: string; voidedAt: Date | null; mixApplicationId?: string } | null,
+) {
   const prisma = {
     actionLog: {
       findUnique: vi.fn().mockResolvedValue(log && { ...inG1, ...log }),
@@ -45,6 +47,14 @@ function setup(log: { userId: string; voidedAt: Date | null } | null) {
 }
 
 describe('ActionLogsService.void', () => {
+  it('refuses a «Fertilización» log: it is voided with its application', async () => {
+    const { prisma, service } = setup({ userId: 'u1', voidedAt: null, mixApplicationId: 'a1' });
+    await expect(service.void('log1', 'Error', engineer)).rejects.toThrow(
+      'La fertilización se registra y se cambia desde los cilindros del invernadero',
+    );
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
   it('voids the log and gives its products back to stock in one transaction', async () => {
     const { prisma, service } = setup({ userId: 'u1', voidedAt: null });
     prisma.$transaction.mockResolvedValue([{}, voidedRow({ id: 'u1', displayName: 'Ana' })]);

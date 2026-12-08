@@ -56,14 +56,28 @@ export interface CycleCostRow {
   };
   lot: { id: string; number: number; greenhouse: string };
   total: number;
-  /** Logs and mixes (PLAN §15) with some product cost: a mix counts once. */
+  /** Logs with some product cost. */
   applications: number;
+}
+
+/**
+ * Cylinder fillings of a greenhouse (PLAN §15, «Fertilización»): they cost the
+ * greenhouse, not its lots, since an application's liters are not split.
+ */
+export interface CylinderCostRow {
+  greenhouseId: string;
+  greenhouse: string;
+  total: number;
+  /** Fillings with some product cost. */
+  fillings: number;
 }
 
 export interface CostReport {
   total: number;
   /** By greenhouse, lot and cycle number. */
   cycles: CycleCostRow[];
+  /** By greenhouse name; they add to `total` with the cycles. */
+  cylinders: CylinderCostRow[];
   /** Most expensive first. */
   products: ProductCost[];
   /** Most expensive first; they overlap (see CategoryCost). */
@@ -112,9 +126,13 @@ const applicationSelect = {
       actionLog: { select: { id: true, cycle: { select: cycleSelect } } },
     },
   },
-  // A mix's kilos (PLAN §15): they cost the cycle on the mix's date.
+  // A cylinder filling's kilos (PLAN §15): they cost its greenhouse on its date.
   mixProduct: {
-    select: { mix: { select: { id: true, cycle: { select: cycleSelect } } } },
+    select: {
+      mix: {
+        select: { id: true, greenhouse: { select: { id: true, name: true } } },
+      },
+    },
   },
 } satisfies Prisma.StockMovementSelect;
 
@@ -122,19 +140,21 @@ type ApplicationRow = Prisma.StockMovementGetPayload<{
   select: typeof applicationSelect;
 }>;
 
-/** A movement that costs a cycle, with its price. */
+/** A movement with its price and what it costs: a cycle, or a greenhouse's cylinders. */
 interface Priced {
   row: ApplicationRow;
   cost: number;
-  cycle: Prisma.CycleGetPayload<{ select: typeof cycleSelect }>;
-  /** The log or the mix it belongs to: each counts once as an application. */
+  cycle: Prisma.CycleGetPayload<{ select: typeof cycleSelect }> | null;
+  /** Set for a cylinder filling. */
+  greenhouse: { id: string; name: string } | null;
+  /** The log or the filling it belongs to: each counts once. */
   sourceId: string;
 }
 
 /**
  * What applications cost (PLAN §14, "Costo"): quantity used × the product's
- * average price as of the application day. A mix (PLAN §15) costs its cycle
- * whole on the day it is prepared, however its liters are applied later.
+ * average price as of the application day. A cylinder filling (PLAN §15)
+ * costs its greenhouse, not a cycle, on the day it is filled.
  * Calculated on demand, never stored. Admin only.
  */
 @Injectable()
@@ -147,10 +167,7 @@ export class CostsService {
     });
     if (!cycle) throw new NotFoundException('El ciclo no existe');
     const priced = await this.priceApplications({
-      OR: [
-        { actionLogProduct: { actionLog: { cycleId } } },
-        { mixProduct: { mix: { cycleId } } },
-      ],
+      actionLogProduct: { actionLog: { cycleId } },
     });
     const products = byProduct(priced);
     return { total: sum(products.map((p) => p.cost)), products };
@@ -166,11 +183,26 @@ export class CostsService {
     });
 
     const cycles = new Map<string, CycleCostRow & { logs: Set<string> }>();
-    for (const {
-      cost,
-      cycle: { lot, ...cycle },
-      sourceId,
-    } of priced) {
+    const cylinders = new Map<
+      string,
+      CylinderCostRow & { sources: Set<string> }
+    >();
+    for (const { cost, cycle: full, greenhouse, sourceId } of priced) {
+      if (!full) {
+        const row = cylinders.get(greenhouse!.id) ?? {
+          greenhouseId: greenhouse!.id,
+          greenhouse: greenhouse!.name,
+          total: 0,
+          fillings: 0,
+          sources: new Set<string>(),
+        };
+        row.total = round(row.total + cost, 2);
+        row.sources.add(sourceId);
+        row.fillings = row.sources.size;
+        cylinders.set(row.greenhouseId, row);
+        continue;
+      }
+      const { lot, ...cycle } = full;
       const entry = cycles.get(cycle.id) ?? {
         cycle: {
           ...cycle,
@@ -204,12 +236,15 @@ export class CostsService {
     return {
       total: sum(products.map((p) => p.cost)),
       cycles: rows,
+      cylinders: [...cylinders.values()]
+        .map(({ sources: _sources, ...row }) => row)
+        .sort((a, b) => a.greenhouse.localeCompare(b.greenhouse, 'es')),
       products,
       categories: byCategory(priced),
     };
   }
 
-  /** Application and mix movements matching `where`, each with its cost and cycle. */
+  /** Application and filling movements matching `where`, each with its cost. */
   private async priceApplications(
     where: Prisma.StockMovementWhereInput,
   ): Promise<Priced[]> {
@@ -253,7 +288,8 @@ export class CostsService {
     }
 
     return rows.map((row) => {
-      const source = row.actionLogProduct?.actionLog ?? row.mixProduct!.mix;
+      const log = row.actionLogProduct?.actionLog;
+      const mix = row.mixProduct?.mix;
       return {
         row,
         // Movements are negative. 0 only while the product has no entry at all.
@@ -263,8 +299,9 @@ export class CostsService {
             fromDbDate(row.date),
             -row.quantity,
           ) ?? 0,
-        cycle: source.cycle,
-        sourceId: source.id,
+        cycle: log?.cycle ?? null,
+        greenhouse: log ? null : mix!.greenhouse,
+        sourceId: log?.id ?? mix!.id,
       };
     });
   }
