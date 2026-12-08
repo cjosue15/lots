@@ -1,12 +1,14 @@
 import { formatDay } from '../../../shared/peru-date';
-import type { DoseUnit, LotRef } from './lot.model';
+import type { DoseUnit } from './lot.model';
 
 type Person = { id: string; displayName: string };
 
-/** A mix for «Fertilización» (PLAN §15): products in water, applied by parts. */
+/** One filling of a greenhouse cylinder for «Fertilización» (PLAN §15). */
 export interface Mix {
   id: string;
-  cycleId: string;
+  greenhouseId: string;
+  /** 1 to the greenhouse's cylinders. */
+  cylinder: number;
   date: string;
   waterLiters: number;
   /** Kilos of each product, in the order entered. */
@@ -26,41 +28,49 @@ export interface Mix {
   updatedAt: string;
 }
 
-export interface CycleMixes {
-  /** False while «Fertilización» is off in Plantilla: the section stays hidden. */
+export interface GreenhouseRef {
+  id: string;
+  name: string;
+  /** How many cylinders it has. */
+  cylinders: number;
+}
+
+/** A greenhouse's cylinders screen. */
+export interface GreenhouseCylinders {
+  /** False while «Fertilización» is off in Plantilla. */
   enabled: boolean;
-  /** Newest first, voided and discarded included. */
-  mixes: Mix[];
+  greenhouse: GreenhouseRef;
+  /** 1 to `greenhouse.cylinders`; `mix` null when it is empty. */
+  cylinders: { number: number; mix: Mix | null }[];
+  /** Used up, discarded, voided or refilled fillings, newest first. */
+  previous: Mix[];
+  /** Active lots with an active cycle: those an application can water. */
+  lots: { id: string; number: number; cycleId: string; startDate: string }[];
 }
 
 export interface MixDetail extends Mix {
-  lot: LotRef;
-  cycle: {
-    id: string;
-    number: number;
-    status: 'ACTIVE' | 'CLOSED';
-    startDate: string;
-    endDate: string | null;
-  };
+  greenhouse: GreenhouseRef;
 }
 
 export interface MixInput {
+  /** Only when filling; it must be empty. */
+  cylinder: number;
   date?: string;
   waterLiters: number;
   products: { productId: string; kilos: number }[];
   notes?: string;
 }
 
-export type UpdateMix = Partial<Omit<MixInput, 'notes'>> & { notes?: string | null };
+export type UpdateMix = Partial<Omit<MixInput, 'notes' | 'cylinder'>> & { notes?: string | null };
 
 /** Still has liters to apply. */
 export function isOpen(mix: Mix): boolean {
   return mix.remainingLiters > 0;
 }
 
-/** "Preparado del 3 dic": how the form and the lists name a mix. */
-export function mixName(mix: Pick<Mix, 'date'>): string {
-  return `Preparado del ${formatDay(mix.date)}`;
+/** "Cilindro 3, llenado el 3 dic": how the lists name a filling. */
+export function mixName(mix: Pick<Mix, 'cylinder' | 'date'>): string {
+  return `Cilindro ${mix.cylinder}, llenado el ${formatDay(mix.date)}`;
 }
 
 /** "1.000 L" */
@@ -86,5 +96,6 @@ export function formatKilos(kilos: number): string {
 export function closedReason(mix: Mix): string {
   if (mix.voided) return 'Anulado';
   if (mix.discarded) return 'Resto descartado';
-  return 'Aplicado completo';
+  if (mix.remainingLiters > 0) return 'Se volvió a llenar';
+  return 'Usado completo';
 }

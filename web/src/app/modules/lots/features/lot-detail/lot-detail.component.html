@@ -126,8 +126,26 @@
         </div>
       </section>
 
-      <!-- Mixes for «Fertilización» (PLAN §15); hidden while the action is off. -->
-      <app-mixes-section [lotId]="lot.id" [cycleId]="cycle.id" />
+      @if (fertilization.value()) {
+        <!-- «Fertilización» is registered from the greenhouse's cylinders (PLAN §15). -->
+        <a
+          [routerLink]="['/greenhouses', lot.greenhouse.id, 'cylinders']"
+          class="mt-4 flex items-center gap-4 rounded-lg border bg-card px-4 py-3 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        >
+          <span class="min-w-0 flex-1">
+            <span class="block font-medium">Cilindros de {{ lot.greenhouse.name }}</span>
+            <span class="block text-sm text-muted-foreground">
+              Llena los cilindros y registra la fertilización de los lotes.
+            </span>
+          </span>
+          <ng-icon
+            name="lucideChevronRight"
+            size="18"
+            class="shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+        </a>
+      }
 
       <!-- Logs of the active cycle -->
       <section class="mt-8" aria-labelledby="logs-title">

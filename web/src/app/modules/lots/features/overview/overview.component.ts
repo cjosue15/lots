@@ -11,6 +11,7 @@ import type { LotSummary } from '../../models/lot.model';
 import { LotsService } from '../../services/lots.service';
 
 interface GreenhouseGroup {
+  id: string;
   name: string;
   lots: LotSummary[];
 }
@@ -25,12 +26,20 @@ export class OverviewComponent {
   private readonly lotsService = inject(LotsService);
 
   protected readonly lots = rxResource({ stream: () => this.lotsService.getLots() });
+  /** «Fertilización» on in Plantilla: each greenhouse links its cylinders (PLAN §15). */
+  protected readonly fertilization = rxResource({
+    stream: () => this.lotsService.fertilizationEnabled(),
+  });
 
   /** Lots grouped by greenhouse, keeping the API order. */
   protected readonly groups = computed<GreenhouseGroup[]>(() => {
     const groups = new Map<string, GreenhouseGroup>();
     for (const lot of this.lots.value() ?? []) {
-      const group = groups.get(lot.greenhouse.id) ?? { name: lot.greenhouse.name, lots: [] };
+      const group = groups.get(lot.greenhouse.id) ?? {
+        id: lot.greenhouse.id,
+        name: lot.greenhouse.name,
+        lots: [],
+      };
       group.lots.push(lot);
       groups.set(lot.greenhouse.id, group);
     }

@@ -4,7 +4,7 @@
     class="-ml-1 inline-flex items-center gap-1 rounded-md px-1 py-1 text-sm text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
   >
     <ng-icon name="lucideChevronLeft" size="16" aria-hidden="true" />
-    Volver al lote
+    Volver a los cilindros
   </a>
 
   @if (data.isLoading() && !data.hasValue()) {
@@ -16,38 +16,33 @@
   } @else if (data.error(); as error) {
     <app-load-error
       class="mt-3 block"
-      what="el formulario del preparado"
+      what="el formulario del cilindro"
       [error]="error"
       (retry)="data.reload()"
     />
   } @else if (data.value(); as data) {
     <section hlmCard class="mt-3 shadow-sm">
       <div hlmCardHeader>
-        <p hlmCardDescription>
-          {{ data.lot.greenhouse.name }}, lote {{ data.lot.number }}
-          @if (data.cycle; as cycle) {
-            , ciclo {{ cycle.number }}
-          }
-        </p>
+        <p hlmCardDescription>{{ data.greenhouse.name }}</p>
         <h1 hlmCardTitle class="text-xl">
-          {{ isEdit() ? 'Editar preparado' : 'Nuevo preparado' }}
+          {{
+            isEdit() ? 'Editar el cilindro ' + data.cylinder : 'Llenar el cilindro ' + data.cylinder
+          }}
         </h1>
       </div>
 
-      @if (data.cycle; as cycle) {
+      @if (
+        isEdit() ||
+        (!data.occupied && data.cylinder >= 1 && data.cylinder <= data.greenhouse.cylinders)
+      ) {
         <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
           <div hlmCardContent>
             <hlm-field-group>
               <hlm-field>
                 <label hlmFieldLabel for="mix-date">Fecha</label>
-                <app-date-field
-                  inputId="mix-date"
-                  formControlName="date"
-                  [min]="cycle.startDate"
-                  [max]="maxDate()"
-                />
+                <app-date-field inputId="mix-date" formControlName="date" [max]="today" />
                 <p hlmFieldDescription>
-                  Ese día salen los kilos del stock de {{ data.lot.greenhouse.name }}.
+                  Ese día salen los kilos del stock de {{ data.greenhouse.name }}.
                 </p>
                 <hlm-field-error validator="required">Elige la fecha.</hlm-field-error>
               </hlm-field>
@@ -62,8 +57,8 @@
                   min="0"
                   step="any"
                   formControlName="waterLiters"
-                  placeholder="Por ejemplo, 1000"
                 />
+                <p hlmFieldDescription>Un cilindro lleno tiene 1000 L.</p>
                 <hlm-field-error validator="required">Escribe los litros de agua.</hlm-field-error>
                 <hlm-field-error validator="min">Deben ser más de 0.</hlm-field-error>
               </hlm-field>
@@ -137,9 +132,9 @@
                         @if (product) {
                           <p hlmFieldDescription [class.text-destructive]="exceeds(i)">
                             @if (product.stock > 0) {
-                              Quedan {{ stockLabel(product) }} en {{ data.lot.greenhouse.name }}.
+                              Quedan {{ stockLabel(product) }} en {{ data.greenhouse.name }}.
                             } @else {
-                              Sin stock en {{ data.lot.greenhouse.name }}.
+                              Sin stock en {{ data.greenhouse.name }}.
                             }
                             @if (exceeds(i)) {
                               Puedes guardarlo igual; el administrador lo revisará.
@@ -209,18 +204,23 @@
               @if (saving()) {
                 <hlm-spinner aria-label="Guardando" />
               }
-              {{ isEdit() ? 'Guardar cambios' : 'Guardar preparado' }}
+              {{ isEdit() ? 'Guardar cambios' : 'Llenar cilindro' }}
             </button>
           </div>
         </form>
       } @else {
         <div hlmCardContent>
           <p class="text-muted-foreground">
-            Este lote aún no tiene ciclo. Inicia uno desde la vista del lote para preparar.
+            @if (data.occupied) {
+              Al cilindro {{ data.cylinder }} todavía le queda mezcla. Úsala o descarta el resto
+              antes de volver a llenarlo.
+            } @else {
+              {{ data.greenhouse.name }} no tiene el cilindro {{ data.cylinder }}.
+            }
           </p>
         </div>
         <div hlmCardFooter>
-          <a hlmBtn [routerLink]="['/lots', data.lot.id]">Ir al lote</a>
+          <a hlmBtn [routerLink]="backLink()">Ver los cilindros</a>
         </div>
       }
     </section>

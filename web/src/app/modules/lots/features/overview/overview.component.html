@@ -15,10 +15,23 @@
 } @else {
   @for (group of groups(); track group.name) {
     <section class="mt-8 first-of-type:mt-6" [attr.aria-labelledby]="'gh-' + $index">
-      <h2 [id]="'gh-' + $index" class="flex items-baseline justify-between px-1">
-        <span class="text-lg font-semibold">{{ group.name }}</span>
-        <span class="text-sm text-muted-foreground">{{ group.lots.length }} lotes</span>
-      </h2>
+      <div class="flex items-center justify-between gap-2 px-1">
+        <h2 [id]="'gh-' + $index" class="flex items-baseline gap-2">
+          <span class="text-lg font-semibold">{{ group.name }}</span>
+          <span class="text-sm text-muted-foreground">{{ group.lots.length }} lotes</span>
+        </h2>
+        @if (fertilization.value()) {
+          <a
+            hlmBtn
+            variant="outline"
+            size="sm"
+            [routerLink]="['/greenhouses', group.id, 'cylinders']"
+            [attr.aria-label]="'Cilindros de ' + group.name"
+          >
+            Cilindros
+          </a>
+        }
+      </div>
 
       <ul class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         @for (lot of group.lots; track lot.id) {

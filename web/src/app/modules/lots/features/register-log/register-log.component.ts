@@ -16,7 +16,7 @@ import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
-import { firstValueFrom, forkJoin, map, type Observable, of, switchMap, tap } from 'rxjs';
+import { firstValueFrom, forkJoin, map, type Observable, switchMap, tap } from 'rxjs';
 import { formatDay, todayInPeru } from '../../../../shared/peru-date';
 import { PROGRESS_OPTIONS, progressLabel } from '../../models/progress';
 import { DateFieldComponent } from '../../../../shared/ui/date-field.component';
@@ -41,7 +41,6 @@ import type {
   DetailType,
   LotRef,
 } from '../../models/lot.model';
-import { formatLiters, type Mix, mixName } from '../../models/mix.model';
 import type { CatalogProduct } from '../../models/product.model';
 import { LotsService } from '../../services/lots.service';
 import { LoadErrorComponent } from '../../../../shared/ui/load-error.component';
@@ -60,19 +59,6 @@ interface FormContext {
   log: ActionLogDetail | null;
   /** Logs of the lot's active cycle, newest first; only when creating. */
   cycleLogs: ActionLog[];
-  /** Mixes of the cycle, for «Fertilización» (PLAN §15). */
-  mixes: Mix[];
-}
-
-/** A mix the log can take liters of, with what it has for this log. */
-interface MixOption {
-  mix: Mix;
-  /** The liters this log already takes from it (editing), else 0. */
-  own: number;
-  /** Left in it today, this log's liters already taken. */
-  left: number;
-  /** Most this log can take: `left` plus its own liters. */
-  available: number;
 }
 
 /** Detail types whose logs carry products; on update `[]` clears them. */
@@ -149,9 +135,6 @@ export class RegisterLogComponent {
     result: [''],
     chemicalApplied: [''],
     fertilizerResult: [''],
-    /** MIX_APPLICATION: required (checked on submit). */
-    mixId: [''],
-    mixLiters: this.fb.nonNullable.control<number | null>(null, Validators.min(0.001)),
     /** "Avance" (PLAN §8): 25, 50, 75 or 100 (finished). */
     progress: [100 as number],
     notes: [''],
@@ -173,6 +156,13 @@ export class RegisterLogComponent {
     }
     return map;
   });
+
+  /** «Fertilización» is registered from the greenhouse's cylinders (PLAN §15), not here. */
+  protected readonly generalActions = computed(() =>
+    (this.data.value()?.template.general ?? []).filter(
+      (action) => action.detailType !== 'MIX_APPLICATION',
+    ),
+  );
 
   /** Phase name of each phase action, so typing the phase finds its actions. */
   private readonly phaseOfAction = computed(() => {
@@ -226,46 +216,6 @@ export class RegisterLogComponent {
   });
 
   protected readonly isOther = computed(() => this.actionId() === OTHER);
-
-  private readonly mixId = toSignal(this.form.controls.mixId.valueChanges, { initialValue: '' });
-
-  /**
-   * Mixes with liters left, newest first. When editing, the log's own mix is
-   * there too, with its liters given back, even if it was used up or discarded.
-   */
-  protected readonly mixOptions = computed<MixOption[]>(() => {
-    const ctx = this.data.value();
-    const own = ctx?.log?.mix;
-    return (ctx?.mixes ?? []).flatMap((mix) => {
-      if (mix.voided) return [];
-      const mine = own?.id === mix.id ? own.liters : 0;
-      const left = mix.discarded ? 0 : mix.remainingLiters;
-      const available = left + mine;
-      return available > 0 ? [{ mix, own: mine, left, available }] : [];
-    });
-  });
-  protected readonly selectedMix = computed(() =>
-    this.mixOptions().find((option) => option.mix.id === this.mixId()),
-  );
-  private readonly mixLiters = toSignal(this.form.controls.mixLiters.valueChanges, {
-    initialValue: null,
-  });
-  /**
-   * What the mix keeps once this log is saved with the liters typed; below 0
-   * when it falls short. `null` until a mix and some liters are chosen.
-   */
-  protected readonly mixAfterSave = computed(() => {
-    const option = this.selectedMix();
-    const liters = this.mixLiters();
-    if (!option || liters === null || liters <= 0) return null;
-    return option.available - liters;
-  });
-  protected readonly mixLabel = (id: string) => {
-    const option = this.mixOptions().find((o) => o.mix.id === id);
-    return option ? mixName(option.mix) : '';
-  };
-  protected readonly liters = formatLiters;
-  protected readonly mixName = mixName;
   protected readonly detailType = computed<DetailType>(
     () =>
       this.actionsById().get(this.actionId())?.detailType ??
@@ -293,7 +243,6 @@ export class RegisterLogComponent {
     if (this.detailType() === 'SPRAY' && !value.sprayer) {
       this.form.controls.sprayer.setErrors({ required: true });
     }
-    if (this.detailType() === 'MIX_APPLICATION') this.checkMix();
     // Also flags rows with a quantity or a method but no product.
     const products = this.readProducts();
     if (this.form.invalid) {
@@ -330,57 +279,32 @@ export class RegisterLogComponent {
       // The stock shown is the lot's greenhouse's, so products wait for the log's lot.
       return forkJoin({ log: this.lotsService.getLog(logId), template }).pipe(
         switchMap(({ log, template }) =>
-          forkJoin({
-            products: this.lotsService.getProducts(log.lot.id),
-            mixes: this.mixesOf(log.detailType === 'MIX_APPLICATION' ? log.cycle.id : null),
-          }).pipe(map(({ products, mixes }) => ({ log, template, products, mixes }))),
+          this.lotsService
+            .getProducts(log.lot.id)
+            .pipe(map((products) => ({ log, template, products }))),
         ),
-        map(({ log, template, products, mixes }) => ({
+        map(({ log, template, products }) => ({
           lot: log.lot,
           cycle: log.cycle,
           template,
           products,
           log,
           cycleLogs: [],
-          mixes,
         })),
         tap(({ log }) => this.fillForm(log)),
       );
     }
     const products = this.lotsService.getProducts(lotId!);
     return forkJoin({ lot: this.lotsService.getLot(lotId!), template, products }).pipe(
-      switchMap(({ lot, template, products }) =>
-        this.mixesOf(lot.cycle?.id ?? null).pipe(
-          map((mixes) => ({
-            lot: { id: lot.id, number: lot.number, greenhouse: lot.greenhouse },
-            cycle: lot.cycle ? { ...lot.cycle, endDate: null } : null,
-            template,
-            products,
-            log: null,
-            cycleLogs: lot.logs,
-            mixes,
-          })),
-        ),
-      ),
+      map(({ lot, template, products }) => ({
+        lot: { id: lot.id, number: lot.number, greenhouse: lot.greenhouse },
+        cycle: lot.cycle ? { ...lot.cycle, endDate: null } : null,
+        template,
+        products,
+        log: null,
+        cycleLogs: lot.logs,
+      })),
     );
-  }
-
-  /** The cycle's mixes; none while «Fertilización» is off or there is no cycle. */
-  private mixesOf(cycleId: string | null): Observable<Mix[]> {
-    if (!cycleId) return of([]);
-    return this.lotsService.getMixes(cycleId).pipe(map((data) => (data.enabled ? data.mixes : [])));
-  }
-
-  /** A mix and its liters are required, and the liters can't pass what is left. */
-  private checkMix(): void {
-    const { mixId, mixLiters } = this.form.controls;
-    const option = this.selectedMix();
-    if (!mixId.value || !option) mixId.setErrors({ required: true });
-    if (mixLiters.value === null) {
-      mixLiters.setErrors({ required: true });
-    } else if (option && mixLiters.value > option.available) {
-      mixLiters.setErrors({ max: true });
-    }
   }
 
   /** Loads an existing log into the form. The action itself can't change. */
@@ -401,8 +325,6 @@ export class RegisterLogComponent {
       result: log.detailType === 'PEST_CHECK' ? text('result') : '',
       chemicalApplied: typeof chemical === 'boolean' ? (chemical ? 'yes' : 'no') : '',
       fertilizerResult: log.detailType === 'FERTILIZER_EVAL' ? text('result') : '',
-      mixId: log.mix?.id ?? '',
-      mixLiters: log.mix?.liters ?? null,
       progress: log.progress ?? 100,
       notes: log.notes ?? '',
     });
@@ -469,10 +391,6 @@ export class RegisterLogComponent {
     } else if (this.detailType() !== 'NONE') {
       body.details = this.buildDetails() ?? null;
       if (WITH_PRODUCTS.has(this.detailType())) body.products = products;
-      if (this.detailType() === 'MIX_APPLICATION') {
-        body.mixId = v.mixId;
-        body.mixLiters = v.mixLiters!;
-      }
     }
     return body;
   }
@@ -495,10 +413,6 @@ export class RegisterLogComponent {
     body.actionId = v.actionId;
     body.details = this.buildDetails();
     if (products.length) body.products = products;
-    if (this.detailType() === 'MIX_APPLICATION') {
-      body.mixId = v.mixId;
-      body.mixLiters = v.mixLiters!;
-    }
     return body;
   }
 

@@ -1,0 +1,124 @@
+import { NgTemplateOutlet } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, inject, input, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import {
+  lucideBan,
+  lucideChevronDown,
+  lucideChevronLeft,
+  lucidePencil,
+  lucidePlus,
+  lucideTrash2,
+} from '@ng-icons/lucide';
+import { toast } from '@spartan-ng/brain/sonner';
+import { HlmAlertDialogImports } from '@spartan-ng/helm/alert-dialog';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
+import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
+import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
+import { firstValueFrom, type Observable } from 'rxjs';
+import { formatDay } from '../../../../shared/peru-date';
+import { LoadErrorComponent } from '../../../../shared/ui/load-error.component';
+import { closedReason, formatKilos, formatLiters, type Mix } from '../../models/mix.model';
+import { LotsService } from '../../services/lots.service';
+
+/**
+ * A greenhouse's fertilizer cylinders (PLAN §15): what each one holds and has
+ * left, and where to fill, edit, discard or void a filling.
+ */
+@Component({
+  selector: 'app-cylinders',
+  imports: [
+    NgTemplateOutlet,
+    RouterLink,
+    NgIcon,
+    LoadErrorComponent,
+    HlmAlertDialogImports,
+    HlmButtonImports,
+    HlmSkeletonImports,
+    HlmSpinnerImports,
+    HlmTextareaImports,
+  ],
+  providers: [
+    provideIcons({
+      lucideBan,
+      lucideChevronDown,
+      lucideChevronLeft,
+      lucidePencil,
+      lucidePlus,
+      lucideTrash2,
+    }),
+  ],
+  templateUrl: './cylinders.component.html',
+})
+export class CylindersComponent {
+  private readonly lotsService = inject(LotsService);
+
+  /** `/greenhouses/:greenhouseId/cylinders` */
+  readonly greenhouseId = input.required<string>();
+
+  protected readonly data = rxResource({
+    params: () => this.greenhouseId(),
+    stream: ({ params: id }) => this.lotsService.getCylinders(id),
+  });
+
+  protected readonly busy = signal(false);
+  protected readonly voidReason = signal('');
+
+  protected readonly liters = formatLiters;
+  protected readonly kilos = formatKilos;
+  protected readonly day = formatDay;
+  protected readonly closedReason = closedReason;
+
+  protected setVoidReason(event: Event): void {
+    this.voidReason.set((event.target as HTMLTextAreaElement).value);
+  }
+
+  protected discard(mix: Mix, close: () => void): Promise<void> {
+    return this.run(
+      close,
+      this.lotsService.discardMix(mix.id),
+      `Cilindro ${mix.cylinder} vacío`,
+      'descartar el resto',
+    );
+  }
+
+  protected voidMix(mix: Mix, close: () => void): Promise<void> {
+    const reason = this.voidReason().trim();
+    if (!reason) return Promise.resolve();
+    return this.run(
+      close,
+      this.lotsService.voidMix(mix.id, reason),
+      'Llenado anulado',
+      'anular el llenado',
+    );
+  }
+
+  private async run(
+    close: () => void,
+    request: Observable<Mix>,
+    done: string,
+    what: string,
+  ): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    try {
+      await firstValueFrom(request);
+      close();
+      toast.success(done);
+      this.data.reload();
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && [403, 409].includes(error.status)) {
+        close();
+        toast.error(error.error?.message ?? `No se pudo ${what}`);
+        this.data.reload();
+      } else if (!(error instanceof HttpErrorResponse) || error.status !== 401) {
+        toast.error(`No se pudo ${what}. Inténtalo de nuevo.`);
+      }
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}

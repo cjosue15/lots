@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
-import { Observable, of, tap } from 'rxjs';
+import { map, Observable, of, tap } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import type { ActionTemplate, CreateActionLog, UpdateActionLog } from '../models/action.model';
 import type {
@@ -11,7 +11,7 @@ import type {
   LotSummary,
   RestorePreview,
 } from '../models/lot.model';
-import type { CycleMixes, Mix, MixDetail, MixInput, UpdateMix } from '../models/mix.model';
+import type { GreenhouseCylinders, Mix, MixDetail, MixInput, UpdateMix } from '../models/mix.model';
 import type { CatalogProduct } from '../models/product.model';
 
 @Service()
@@ -87,22 +87,34 @@ export class LotsService {
     return this.http.get<CycleDetail>(`${this.api}/cycles/${id}`);
   }
 
-  /** Mixes of a cycle (PLAN §15), and whether «Fertilización» is on. */
-  getMixes(cycleId: string): Observable<CycleMixes> {
-    return this.http.get<CycleMixes>(`${this.api}/cycles/${cycleId}/mixes`);
+  /** Whether «Fertilización» is on in Plantilla: the template only lists active actions. */
+  fertilizationEnabled(): Observable<boolean> {
+    return this.getTemplate().pipe(
+      map((template) =>
+        [...template.general, ...template.phases.flatMap((p) => p.actions)].some(
+          (action) => action.detailType === 'MIX_APPLICATION',
+        ),
+      ),
+    );
+  }
+
+  /** A greenhouse's cylinders with their fillings (PLAN §15). */
+  getCylinders(greenhouseId: string): Observable<GreenhouseCylinders> {
+    return this.http.get<GreenhouseCylinders>(`${this.api}/greenhouses/${greenhouseId}/cylinders`);
   }
 
   getMix(id: string): Observable<MixDetail> {
     return this.http.get<MixDetail>(`${this.api}/mixes/${id}`);
   }
 
-  /** Products a mix can take (Fertilizante, by weight), with their stock in the lot's greenhouse. */
-  getMixProducts(lotId: string): Observable<CatalogProduct[]> {
-    return this.http.get<CatalogProduct[]>(`${this.api}/lots/${lotId}/mix-products`);
+  /** Products a filling can take (Fertilizante, by weight), with their stock in the greenhouse. */
+  getMixProducts(greenhouseId: string): Observable<CatalogProduct[]> {
+    return this.http.get<CatalogProduct[]>(`${this.api}/greenhouses/${greenhouseId}/mix-products`);
   }
 
-  createMix(cycleId: string, body: MixInput): Observable<Mix> {
-    return this.http.post<Mix>(`${this.api}/cycles/${cycleId}/mixes`, body);
+  /** «Llenar» an empty cylinder. */
+  createMix(greenhouseId: string, body: MixInput): Observable<Mix> {
+    return this.http.post<Mix>(`${this.api}/greenhouses/${greenhouseId}/mixes`, body);
   }
 
   updateMix(id: string, body: UpdateMix): Observable<Mix> {

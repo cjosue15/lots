@@ -20,14 +20,20 @@ export const lotsRoutes: Routes = [
       import('./features/register-log/register-log.component').then((m) => m.RegisterLogComponent),
   },
   {
-    path: 'lots/:id/mixes/new',
-    title: 'Nuevo preparado | Oro Verde',
+    path: 'greenhouses/:greenhouseId/cylinders',
+    title: 'Cilindros | Oro Verde',
+    loadComponent: () =>
+      import('./features/cylinders/cylinders.component').then((m) => m.CylindersComponent),
+  },
+  {
+    path: 'greenhouses/:greenhouseId/cylinders/:cylinder/fill',
+    title: 'Llenar cilindro | Oro Verde',
     loadComponent: () =>
       import('./features/mix-form/mix-form.component').then((m) => m.MixFormComponent),
   },
   {
     path: 'mixes/:mixId/edit',
-    title: 'Editar preparado | Oro Verde',
+    title: 'Editar cilindro | Oro Verde',
     loadComponent: () =>
       import('./features/mix-form/mix-form.component').then((m) => m.MixFormComponent),
   },

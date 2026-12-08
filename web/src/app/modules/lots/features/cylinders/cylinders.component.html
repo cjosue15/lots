@@ -1,0 +1,250 @@
+<div class="mx-auto w-full max-w-3xl">
+  <a
+    routerLink="/"
+    class="-ml-1 inline-flex items-center gap-1 rounded-md px-1 py-1 text-sm text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+  >
+    <ng-icon name="lucideChevronLeft" size="16" aria-hidden="true" />
+    Volver a lotes
+  </a>
+
+  @if (data.isLoading() && !data.hasValue()) {
+    <div class="mt-3 grid gap-3 sm:grid-cols-2" aria-busy="true" aria-label="Cargando cilindros">
+      @for (row of [1, 2, 3, 4]; track row) {
+        <hlm-skeleton class="h-40 w-full rounded-lg" />
+      }
+    </div>
+  } @else if (data.error(); as error) {
+    <app-load-error
+      class="mt-3 block"
+      what="los cilindros"
+      [error]="error"
+      (retry)="data.reload()"
+    />
+  } @else if (data.value(); as data) {
+    <header class="mt-3 px-1">
+      <p class="text-sm text-muted-foreground">{{ data.greenhouse.name }}</p>
+      <h1 class="text-2xl font-semibold">Cilindros</h1>
+    </header>
+
+    @if (!data.enabled) {
+      <div class="mt-6 rounded-lg border bg-card p-4">
+        <p class="font-medium">La fertilización con cilindros todavía no está activa.</p>
+        <p class="mt-1 text-sm text-muted-foreground">
+          El administrador la activa en Plantilla cuando esté lista.
+        </p>
+      </div>
+    } @else {
+      @if (!data.cylinders.length) {
+        <div class="mt-6 rounded-lg border bg-card p-4">
+          <p class="font-medium">Este invernadero no tiene cilindros.</p>
+          <p class="mt-1 text-sm text-muted-foreground">
+            Pide al administrador que registre cuántos tiene.
+          </p>
+        </div>
+      }
+
+      <ul class="mt-4 grid gap-3 sm:grid-cols-2">
+        @for (cylinder of data.cylinders; track cylinder.number) {
+          <li class="flex flex-col rounded-lg border bg-card p-4">
+            <div class="flex items-baseline justify-between gap-2">
+              <h2 class="font-semibold">Cilindro {{ cylinder.number }}</h2>
+              @if (!cylinder.mix) {
+                <span class="text-sm text-muted-foreground">Vacío</span>
+              }
+            </div>
+            @if (cylinder.mix; as mix) {
+              <ng-container
+                [ngTemplateOutlet]="filling"
+                [ngTemplateOutletContext]="{ $implicit: mix, open: true }"
+              />
+            } @else {
+              <div class="mt-3 flex flex-1 items-end">
+                <a
+                  hlmBtn
+                  variant="outline"
+                  size="sm"
+                  [routerLink]="[
+                    '/greenhouses',
+                    data.greenhouse.id,
+                    'cylinders',
+                    cylinder.number,
+                    'fill',
+                  ]"
+                  [attr.aria-label]="'Llenar el cilindro ' + cylinder.number"
+                >
+                  <ng-icon name="lucidePlus" size="16" aria-hidden="true" />
+                  Llenar
+                </a>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+
+      @if (data.previous.length) {
+        <details class="group mt-6">
+          <summary
+            class="flex cursor-pointer list-none items-center gap-1 px-1 py-2 text-sm text-muted-foreground hover:text-foreground"
+          >
+            <ng-icon
+              name="lucideChevronDown"
+              size="16"
+              class="transition-transform group-open:rotate-180"
+              aria-hidden="true"
+            />
+            Llenados anteriores ({{ data.previous.length }})
+          </summary>
+          <ul class="mt-1 flex flex-col gap-3">
+            @for (mix of data.previous; track mix.id) {
+              <li class="rounded-lg border bg-card p-4" [class.opacity-60]="mix.voided">
+                <h3 class="font-medium" [class.line-through]="mix.voided">
+                  Cilindro {{ mix.cylinder }}
+                </h3>
+                <ng-container
+                  [ngTemplateOutlet]="filling"
+                  [ngTemplateOutletContext]="{ $implicit: mix, open: false }"
+                />
+              </li>
+            }
+          </ul>
+        </details>
+      }
+    }
+  }
+</div>
+
+<ng-template #filling let-mix let-open="open">
+  <p class="mt-1 text-sm text-muted-foreground">
+    Llenado el {{ day(mix.date) }} · {{ mix.user.displayName }}
+  </p>
+  @if (open) {
+    <p class="mt-2 text-sm tabular-nums">
+      Quedan <span class="font-medium">{{ liters(mix.remainingLiters) }}</span> de
+      {{ liters(mix.waterLiters) }}
+    </p>
+    <div
+      class="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"
+      role="meter"
+      [attr.aria-label]="'Saldo del cilindro ' + mix.cylinder"
+      [attr.aria-valuenow]="mix.remainingLiters"
+      aria-valuemin="0"
+      [attr.aria-valuemax]="mix.waterLiters"
+      [attr.aria-valuetext]="liters(mix.remainingLiters) + ' de ' + liters(mix.waterLiters)"
+    >
+      <span
+        class="block h-full rounded-full bg-primary"
+        [style.width.%]="(mix.remainingLiters / mix.waterLiters) * 100"
+      ></span>
+    </div>
+  } @else {
+    <p class="mt-1 text-sm text-muted-foreground tabular-nums">
+      {{ closedReason(mix) }} · se usaron {{ liters(mix.appliedLiters) }} de
+      {{ liters(mix.waterLiters) }}
+    </p>
+    @if (mix.voided; as voided) {
+      <p class="mt-1 text-sm text-muted-foreground">Motivo: {{ voided.reason }}</p>
+    }
+  }
+  <ul class="mt-2 text-sm text-muted-foreground">
+    @for (product of mix.products; track product.productId) {
+      <li>{{ product.product }} · {{ kilos(product.kilos) }}</li>
+    }
+  </ul>
+  @if (mix.notes) {
+    <p class="mt-2 text-sm whitespace-pre-line">{{ mix.notes }}</p>
+  }
+
+  @if (mix.canEdit || mix.canDiscard) {
+    <div class="mt-3 flex flex-wrap gap-2">
+      @if (mix.canEdit) {
+        <a
+          hlmBtn
+          variant="outline"
+          size="sm"
+          [routerLink]="['/mixes', mix.id, 'edit']"
+          [attr.aria-label]="'Editar el cilindro ' + mix.cylinder"
+        >
+          <ng-icon name="lucidePencil" size="14" aria-hidden="true" />
+          Editar
+        </a>
+      }
+      @if (mix.canDiscard) {
+        <hlm-alert-dialog>
+          <button hlmAlertDialogTrigger hlmBtn variant="outline" size="sm" [disabled]="busy()">
+            <ng-icon name="lucideTrash2" size="14" aria-hidden="true" />
+            Descartar resto
+          </button>
+          <hlm-alert-dialog-content *hlmAlertDialogPortal="let ctx">
+            <hlm-alert-dialog-header>
+              <h2 hlmAlertDialogTitle>¿Descartar el resto del cilindro {{ mix.cylinder }}?</h2>
+              <p hlmAlertDialogDescription>
+                Se botan los {{ liters(mix.remainingLiters) }} que quedan y el cilindro queda vacío
+                para volver a llenarlo. Sus productos no vuelven al stock: ya se usaron al llenarlo.
+              </p>
+            </hlm-alert-dialog-header>
+            <hlm-alert-dialog-footer>
+              <button hlmAlertDialogCancel [disabled]="busy()">Cancelar</button>
+              <button hlmBtn [disabled]="busy()" (click)="discard(mix, ctx.close)">
+                @if (busy()) {
+                  <hlm-spinner aria-label="Descartando" />
+                }
+                Descartar resto
+              </button>
+            </hlm-alert-dialog-footer>
+          </hlm-alert-dialog-content>
+        </hlm-alert-dialog>
+      }
+      @if (mix.canEdit) {
+        <hlm-alert-dialog>
+          <button
+            hlmAlertDialogTrigger
+            hlmBtn
+            variant="ghost"
+            size="sm"
+            class="text-destructive"
+            [disabled]="busy()"
+            (click)="voidReason.set('')"
+          >
+            <ng-icon name="lucideBan" size="14" aria-hidden="true" />
+            Anular
+          </button>
+          <hlm-alert-dialog-content *hlmAlertDialogPortal="let ctx">
+            <hlm-alert-dialog-header>
+              <h2 hlmAlertDialogTitle>¿Anular el llenado del cilindro {{ mix.cylinder }}?</h2>
+              <p hlmAlertDialogDescription>
+                Queda en «Llenados anteriores», tachado, sus productos vuelven al stock y el
+                cilindro queda vacío.
+              </p>
+            </hlm-alert-dialog-header>
+            <div class="grid gap-2">
+              <label for="mix-void-reason" class="text-sm font-medium">Motivo</label>
+              <textarea
+                hlmTextarea
+                id="mix-void-reason"
+                rows="3"
+                maxlength="500"
+                placeholder="Por ejemplo: se registró en el cilindro equivocado"
+                [value]="voidReason()"
+                (input)="setVoidReason($event)"
+              ></textarea>
+            </div>
+            <hlm-alert-dialog-footer>
+              <button hlmAlertDialogCancel [disabled]="busy()">Cancelar</button>
+              <button
+                hlmBtn
+                variant="destructive"
+                [disabled]="!voidReason().trim() || busy()"
+                (click)="voidMix(mix, ctx.close)"
+              >
+                @if (busy()) {
+                  <hlm-spinner aria-label="Anulando" />
+                }
+                Anular llenado
+              </button>
+            </hlm-alert-dialog-footer>
+          </hlm-alert-dialog-content>
+        </hlm-alert-dialog>
+      }
+    </div>
+  }
+</ng-template>

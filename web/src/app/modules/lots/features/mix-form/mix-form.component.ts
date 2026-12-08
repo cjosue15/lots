@@ -20,24 +20,29 @@ import { todayInPeru } from '../../../../shared/peru-date';
 import { DateFieldComponent } from '../../../../shared/ui/date-field.component';
 import { LoadErrorComponent } from '../../../../shared/ui/load-error.component';
 import { formatAmount } from '../../models/details';
-import type { LotRef } from '../../models/lot.model';
-import type { MixDetail, MixInput, UpdateMix } from '../../models/mix.model';
+import type { GreenhouseRef, MixDetail, MixInput, UpdateMix } from '../../models/mix.model';
 import { type CatalogProduct, compositionLabel } from '../../models/product.model';
 import { LotsService } from '../../services/lots.service';
 
-/** What the form needs, whether it prepares a mix or edits one. */
+/** What the form needs, whether it fills a cylinder or edits a filling. */
 interface MixContext {
-  lot: LotRef;
-  cycle: { id: string; number: number; startDate: string; endDate: string | null } | null;
-  /** Fertilizante products by weight, with their stock in the lot's greenhouse. */
+  greenhouse: GreenhouseRef;
+  cylinder: number;
+  /** Fertilizante products by weight, with their stock in the greenhouse. */
   products: CatalogProduct[];
   /** Only when editing. */
   mix: MixDetail | null;
+  /** When filling: the cylinder still has mix left, so it can't be filled yet. */
+  occupied: boolean;
 }
 
+/** Liters of a full cylinder: the default when filling one. */
+const CYLINDER_LITERS = 1000;
+
 /**
- * «Nuevo preparado» and its edit (PLAN §15): the day, the liters of water and
- * the kilos of each product. The kilos leave the greenhouse's stock that day.
+ * «Llenar» a greenhouse cylinder and edit a filling (PLAN §15): the day, the
+ * liters of water and the kilos of each product. The kilos leave the
+ * greenhouse's stock that day.
  */
 @Component({
   selector: 'app-mix-form',
@@ -64,35 +69,37 @@ export class MixFormComponent {
   private readonly router = inject(Router);
   private readonly lotsService = inject(LotsService);
 
-  /** Lot id: `/lots/:id/mixes/new` prepares a mix. */
-  readonly id = input<string>();
-  /** Mix id: `/mixes/:mixId/edit` edits one. */
+  /** `/greenhouses/:greenhouseId/cylinders/:cylinder/fill` fills a cylinder. */
+  readonly greenhouseId = input<string>();
+  readonly cylinder = input<string>();
+  /** `/mixes/:mixId/edit` edits a filling. */
   readonly mixId = input<string>();
 
   protected readonly isEdit = computed(() => !!this.mixId());
 
   protected readonly data = rxResource({
-    params: () => ({ lotId: this.id(), mixId: this.mixId() }),
-    stream: ({ params }) => this.loadContext(params.lotId, params.mixId),
+    params: () => ({
+      greenhouseId: this.greenhouseId(),
+      cylinder: Number(this.cylinder()),
+      mixId: this.mixId(),
+    }),
+    stream: ({ params }) => this.loadContext(params.greenhouseId, params.cylinder, params.mixId),
   });
 
   protected readonly today = todayInPeru();
   protected readonly saving = signal(false);
 
-  /** Latest selectable day: today, or the closing day of a closed cycle. */
-  protected readonly maxDate = computed(() => {
-    const end = this.data.value()?.cycle?.endDate;
-    return end && end < this.today ? end : this.today;
-  });
-
   protected readonly backLink = computed(() => {
-    const lot = this.data.value()?.lot.id ?? this.id();
-    return ['/lots', lot];
+    const greenhouse = this.data.value()?.greenhouse.id ?? this.greenhouseId();
+    return ['/greenhouses', greenhouse, 'cylinders'];
   });
 
   protected readonly form = this.fb.group({
     date: [this.today, Validators.required],
-    waterLiters: this.fb.control<number | null>(null, [Validators.required, Validators.min(0.001)]),
+    waterLiters: this.fb.control<number | null>(CYLINDER_LITERS, [
+      Validators.required,
+      Validators.min(0.001),
+    ]),
     products: this.fb.array([this.productRow()]),
     notes: ['', Validators.maxLength(1000)],
   });
@@ -149,7 +156,7 @@ export class MixFormComponent {
 
   protected async submit(): Promise<void> {
     const ctx = this.data.value();
-    if (!ctx?.cycle) return;
+    if (!ctx) return;
     const products = this.readProducts();
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -167,24 +174,25 @@ export class MixFormComponent {
           notes: notes.trim() || null,
         };
         await firstValueFrom(this.lotsService.updateMix(ctx.mix.id, body));
-        toast.success('Preparado actualizado');
+        toast.success(`Cilindro ${ctx.cylinder} actualizado`);
       } else {
         const body: MixInput = {
+          cylinder: ctx.cylinder,
           date,
           waterLiters: waterLiters!,
           products,
           ...(notes.trim() && { notes: notes.trim() }),
         };
-        await firstValueFrom(this.lotsService.createMix(ctx.cycle.id, body));
-        toast.success('Preparado guardado');
+        await firstValueFrom(this.lotsService.createMix(ctx.greenhouse.id, body));
+        toast.success(`Cilindro ${ctx.cylinder} lleno`);
       }
-      await this.router.navigate(['/lots', ctx.lot.id]);
+      await this.router.navigate(this.backLink());
     } catch (error) {
       if (error instanceof HttpErrorResponse && [400, 403, 409].includes(error.status)) {
         const message = error.error?.message;
         toast.error(Array.isArray(message) ? message.join('. ') : (message ?? 'Revisa los datos'));
       } else if (!(error instanceof HttpErrorResponse) || error.status !== 401) {
-        toast.error('No se pudo guardar el preparado. Inténtalo de nuevo.');
+        toast.error('No se pudo guardar el llenado. Inténtalo de nuevo.');
       }
     } finally {
       this.saving.set(false);
@@ -214,33 +222,39 @@ export class MixFormComponent {
     });
   }
 
-  private loadContext(lotId?: string, mixId?: string): Observable<MixContext> {
+  private loadContext(
+    greenhouseId: string | undefined,
+    cylinder: number,
+    mixId?: string,
+  ): Observable<MixContext> {
     if (mixId) {
       return this.lotsService.getMix(mixId).pipe(
         switchMap((mix) =>
-          this.lotsService.getMixProducts(mix.lot.id).pipe(
+          this.lotsService.getMixProducts(mix.greenhouse.id).pipe(
             map((products) => {
               this.fill(mix);
-              return { lot: mix.lot, cycle: mix.cycle, products, mix };
+              return {
+                greenhouse: mix.greenhouse,
+                cylinder: mix.cylinder,
+                products,
+                mix,
+                occupied: false,
+              };
             }),
           ),
         ),
       );
     }
     return forkJoin({
-      lot: this.lotsService.getLot(lotId!),
-      products: this.lotsService.getMixProducts(lotId!),
+      cylinders: this.lotsService.getCylinders(greenhouseId!),
+      products: this.lotsService.getMixProducts(greenhouseId!),
     }).pipe(
-      map(({ lot, products }) => ({
-        lot: { id: lot.id, number: lot.number, greenhouse: lot.greenhouse },
-        cycle: lot.cycle && {
-          id: lot.cycle.id,
-          number: lot.cycle.number,
-          startDate: lot.cycle.startDate,
-          endDate: null,
-        },
+      map(({ cylinders, products }) => ({
+        greenhouse: cylinders.greenhouse,
+        cylinder,
         products,
         mix: null,
+        occupied: cylinders.cylinders.some((c) => c.number === cylinder && c.mix),
       })),
     );
   }

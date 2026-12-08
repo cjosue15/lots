@@ -2,7 +2,8 @@ import { closedReason, isOpen, type Mix, mixSummary } from './mix.model';
 
 const mix = (over: Partial<Mix> = {}): Mix => ({
   id: 'm1',
-  cycleId: 'c1',
+  greenhouseId: 'g1',
+  cylinder: 3,
   date: '2026-12-03',
   waterLiters: 1000,
   products: [
@@ -35,7 +36,8 @@ describe('mix model', () => {
   it('is open while liters are left, and says why it closed', () => {
     expect(isOpen(mix())).toBe(true);
     expect(isOpen(mix({ remainingLiters: 0 }))).toBe(false);
-    expect(closedReason(mix({ remainingLiters: 0 }))).toBe('Aplicado completo');
+    expect(closedReason(mix({ remainingLiters: 0 }))).toBe('Usado completo');
+    expect(closedReason(mix())).toBe('Se volvió a llenar');
     expect(closedReason(mix({ remainingLiters: 0, discarded: { at: '', user: null } }))).toBe(
       'Resto descartado',
     );
