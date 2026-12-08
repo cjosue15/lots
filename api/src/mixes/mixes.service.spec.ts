@@ -54,6 +54,7 @@ const changeableMix = (over: Record<string, unknown> = {}) => ({
   userId: 'u1',
   date: new Date('2026-12-03T00:00:00Z'),
   voidedAt: null,
+  discardedAt: null,
   products: [{ productId: 'p1', kilos: 20 }],
   cycle: {
     startDate: new Date('2026-11-01T00:00:00Z'),
@@ -229,6 +230,19 @@ describe('MixesService.update', () => {
     ).rejects.toThrow(ConflictException);
   });
 
+  it('refuses a discarded mix, even with no applications', async () => {
+    const { prisma, service } = setup();
+    prisma.mix.findUnique.mockResolvedValue(
+      changeableMix({ discardedAt: new Date() }),
+    );
+    await expect(
+      service.update('m1', { waterLiters: 800, notes: undefined }, engineer),
+    ).rejects.toThrow(ConflictException);
+    await expect(service.void('m1', 'Error', engineer)).rejects.toThrow(
+      ConflictException,
+    );
+  });
+
   it("lets an admin change someone else's mix, but not an engineer", async () => {
     const { prisma, service } = setup();
     prisma.mix.findUnique.mockResolvedValue(changeableMix({ userId: 'u2' }));
@@ -266,6 +280,7 @@ describe('MixesService.update', () => {
     expect(args.where).toEqual({
       id: 'm1',
       voidedAt: null,
+      discardedAt: null,
       actionLogs: { none: { voidedAt: null } },
     });
     expect(args.data.products.deleteMany).toEqual({});

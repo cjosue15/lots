@@ -29,6 +29,8 @@ const WEIGHT_UNITS: DoseUnit[] = [DoseUnit.KG, DoseUnit.G];
 
 const HAS_APPLICATIONS =
   'El preparado ya tiene aplicaciones; anúlalas primero para cambiarlo';
+const DISCARDED =
+  'Ya se descartó el resto del preparado; no se puede cambiar ni anular';
 const DISABLED =
   'La fertilización con preparados todavía no está activa; pide al administrador que active la acción';
 
@@ -223,7 +225,12 @@ export class MixesService {
     try {
       const row = await this.prisma.mix.update({
         // Guards against an application or a void that came in since it was read.
-        where: { id, voidedAt: null, actionLogs: { none: { voidedAt: null } } },
+        where: {
+          id,
+          voidedAt: null,
+          discardedAt: null,
+          actionLogs: { none: { voidedAt: null } },
+        },
         data: {
           date: toDbDate(date),
           waterLiters: body.waterLiters,
@@ -300,6 +307,7 @@ export class MixesService {
           where: {
             id,
             voidedAt: null,
+            discardedAt: null,
             actionLogs: { none: { voidedAt: null } },
           },
           data: {
@@ -333,6 +341,7 @@ export class MixesService {
         userId: true,
         date: true,
         voidedAt: true,
+        discardedAt: true,
         products: {
           orderBy: { order: 'asc' },
           select: { productId: true, kilos: true },
@@ -355,6 +364,7 @@ export class MixesService {
       );
     }
     if (mix.voidedAt) throw new ConflictException('El preparado está anulado');
+    if (mix.discardedAt) throw new ConflictException(DISCARDED);
     if (mix._count.actionLogs > 0)
       throw new ConflictException(HAS_APPLICATIONS);
     return mix;

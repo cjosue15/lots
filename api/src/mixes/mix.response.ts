@@ -57,7 +57,7 @@ export interface MixResponse {
   /** «Descartar resto» (PLAN §15). */
   discarded: { at: Date; user: Person | null } | null;
   voided: { at: Date; reason: string; user: Person | null } | null;
-  /** Its author or an admin, while it has no applications in force and is not voided. */
+  /** Its author or an admin, while it has no applications in force and is neither voided nor discarded. */
   canEdit: boolean;
   /** Its author or an admin, while something is left and it is not voided. */
   canDiscard: boolean;
@@ -110,7 +110,10 @@ export function toMixResponse(row: MixRow, viewer: AuthUser): MixResponse {
       ? { at: row.voidedAt, reason: row.voidReason ?? '', user: row.voidedBy }
       : null,
     canEdit:
-      !row.voidedAt && applications === 0 && canChange(row.user.id, viewer),
+      !row.voidedAt &&
+      !row.discardedAt &&
+      applications === 0 &&
+      canChange(row.user.id, viewer),
     canDiscard: remainingLiters > 0 && canChange(row.user.id, viewer),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
