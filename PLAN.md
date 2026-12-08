@@ -540,3 +540,16 @@ Por ahora solo está planeado. Es un tipo especial de fertilizante, distinto del
 - Una marca en `ProductCategory` para la categoría de los preparados, así el filtro no depende de su nombre.
 - `CostsService` también suma los movimientos de los preparados; hoy solo cuenta los ligados a un `ActionLogProduct`.
 - Vista 3D: definir qué animación usa la acción.
+
+### Orden de construcción
+
+Se trabaja en la rama `feat/fertilization-x` y se junta con `main` cuando el piloto en preview salga bien. Cada fase se tacha al terminarla.
+
+1. **Modelo y migración:** `Mix` y `MixProduct`, el tipo de detalle nuevo en `DetailType`, `MIX` en `StockMovementType` (ligado a su `MixProduct`) y la marca en `ProductCategory`. El seed de la plantilla agrega la categoría «Fertilizante X» con su marca y la acción general «Fertilización X» desactivada. La migración la ejecuta el usuario.
+2. **API de preparados:** crear (descuenta los kilos del invernadero del lote con movimientos `MIX`), listar los del ciclo con su saldo calculado, editar y anular solo sin aplicaciones vigentes (al anular, los kilos vuelven al stock) y «Descartar resto». Valida que los productos sean de la categoría marcada y que el lote tenga ciclo activo. Con tests.
+3. **API de la aplicación:** validar el detalle nuevo (preparado del mismo ciclo, sin descartar, y litros > 0) y que los litros no pasen el saldo al registrar y al editar. Anular devuelve los litros. La sección y la acción no se usan mientras la acción esté desactivada. Con tests.
+4. **Costos:** `CostsService` suma los movimientos `MIX` al ciclo en la fecha del preparado, con el precio promedio de cada producto a esa fecha, en todas las tablas de «Costos» y en el detalle del ciclo. Con tests.
+5. **Vista del lote (web):** sección «Preparados» con «Nuevo preparado» (fecha, litros de agua y productos de la categoría con sus kilos y el stock del invernadero), la lista con su saldo y las acciones editar, anular y «Descartar resto». Oculta mientras la acción esté desactivada.
+6. **Formulario y línea de tiempo (web):** «Fertilización X» pide el preparado y los litros aplicados, mostrando lo que queda. La línea de tiempo, el detalle del registro y el historial de cambios muestran el preparado y los litros.
+7. **Administración y vista 3D:** el kárdex muestra los movimientos `MIX` con su lote y preparado. Definir y hacer la animación de la acción en la vista 3D.
+8. **Piloto en preview:** activar la acción en Plantilla, probar el flujo completo con un lote (preparar, aplicar por partes, editar, anular y descartar) y revisar stock y costos. Si todo está bien, juntar con `main`.
