@@ -21,6 +21,7 @@ import { formatDay, relativeDay, todayInPeru } from '../../../../shared/peru-dat
 import type { PendingTask } from '../../models/lot.model';
 import { DateFieldComponent } from '../../../../shared/ui/date-field.component';
 import { LogListComponent } from '../../components/log-list.component';
+import { MixesSectionComponent } from '../../components/mixes-section.component';
 import { PhaseBarComponent, TOTAL_PHASES } from '../../components/phase-bar.component';
 import { LotsService } from '../../services/lots.service';
 import { LoadErrorComponent } from '../../../../shared/ui/load-error.component';
@@ -39,6 +40,7 @@ import { LoadErrorComponent } from '../../../../shared/ui/load-error.component';
     HlmSkeletonImports,
     HlmSpinnerImports,
     LogListComponent,
+    MixesSectionComponent,
     PhaseBarComponent,
   ],
   providers: [provideIcons({ lucideChevronLeft, lucideChevronRight, lucidePlus, lucideRefreshCw })],

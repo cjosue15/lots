@@ -1,0 +1,228 @@
+<div class="mx-auto w-full max-w-lg">
+  <a
+    [routerLink]="backLink()"
+    class="-ml-1 inline-flex items-center gap-1 rounded-md px-1 py-1 text-sm text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+  >
+    <ng-icon name="lucideChevronLeft" size="16" aria-hidden="true" />
+    Volver al lote
+  </a>
+
+  @if (data.isLoading() && !data.hasValue()) {
+    <hlm-skeleton
+      class="mt-3 block h-[28rem] w-full rounded-xl"
+      aria-busy="true"
+      aria-label="Cargando formulario"
+    />
+  } @else if (data.error(); as error) {
+    <app-load-error
+      class="mt-3 block"
+      what="el formulario del preparado"
+      [error]="error"
+      (retry)="data.reload()"
+    />
+  } @else if (data.value(); as data) {
+    <section hlmCard class="mt-3 shadow-sm">
+      <div hlmCardHeader>
+        <p hlmCardDescription>
+          {{ data.lot.greenhouse.name }}, lote {{ data.lot.number }}
+          @if (data.cycle; as cycle) {
+            , ciclo {{ cycle.number }}
+          }
+        </p>
+        <h1 hlmCardTitle class="text-xl">
+          {{ isEdit() ? 'Editar preparado' : 'Nuevo preparado' }}
+        </h1>
+      </div>
+
+      @if (data.cycle; as cycle) {
+        <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+          <div hlmCardContent>
+            <hlm-field-group>
+              <hlm-field>
+                <label hlmFieldLabel for="mix-date">Fecha</label>
+                <app-date-field
+                  inputId="mix-date"
+                  formControlName="date"
+                  [min]="cycle.startDate"
+                  [max]="maxDate()"
+                />
+                <p hlmFieldDescription>
+                  Ese día salen los kilos del stock de {{ data.lot.greenhouse.name }}.
+                </p>
+                <hlm-field-error validator="required">Elige la fecha.</hlm-field-error>
+              </hlm-field>
+
+              <hlm-field>
+                <label hlmFieldLabel for="mix-water">Litros de agua</label>
+                <input
+                  hlmInput
+                  id="mix-water"
+                  type="number"
+                  inputmode="decimal"
+                  min="0"
+                  step="any"
+                  formControlName="waterLiters"
+                  placeholder="Por ejemplo, 1000"
+                />
+                <hlm-field-error validator="required">Escribe los litros de agua.</hlm-field-error>
+                <hlm-field-error validator="min">Deben ser más de 0.</hlm-field-error>
+              </hlm-field>
+
+              <div class="flex flex-col gap-3" formArrayName="products">
+                @if (!data.products.length) {
+                  <p class="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+                    No hay productos de «Fertilizante» medidos en kilos o gramos. Pide al
+                    administrador que los agregue al catálogo.
+                  </p>
+                }
+                @for (row of form.controls.products.controls; track row; let i = $index) {
+                  @let n = i + 1;
+                  @let product = selected()[i];
+                  <fieldset [formGroupName]="i" class="rounded-lg border bg-card p-3">
+                    <legend class="sr-only">Producto {{ n }}</legend>
+                    <div class="mb-3 flex min-h-8 items-center justify-between gap-2">
+                      <span class="text-sm font-medium" aria-hidden="true">Producto {{ n }}</span>
+                      @if (form.controls.products.length > 1) {
+                        <button
+                          hlmBtn
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          [attr.aria-label]="'Quitar producto ' + n"
+                          (click)="removeProduct(i)"
+                        >
+                          <ng-icon name="lucideTrash2" size="16" aria-hidden="true" />
+                        </button>
+                      }
+                    </div>
+                    <hlm-field-group class="gap-4">
+                      <hlm-field>
+                        <label hlmFieldLabel [for]="'mix-product-' + i">Producto</label>
+                        <hlm-combobox
+                          formControlName="productId"
+                          [itemToString]="productName"
+                          [filter]="matches"
+                        >
+                          <hlm-combobox-input
+                            [inputId]="'mix-product-' + i"
+                            placeholder="Busca por ingrediente o nombre"
+                            triggerAriaLabel="Ver productos"
+                          />
+                          <hlm-combobox-content *hlmComboboxPortal>
+                            <hlm-combobox-empty>Ningún producto coincide.</hlm-combobox-empty>
+                            <div hlmComboboxList aria-label="Productos de Fertilizante">
+                              @for (option of data.products; track option.id) {
+                                <hlm-combobox-item [value]="option.id">
+                                  <span class="min-w-0">
+                                    <span class="block truncate">{{ option.name }}</span>
+                                    <span class="block truncate text-xs text-muted-foreground">
+                                      {{ composition(option) }}
+                                    </span>
+                                  </span>
+                                  <span
+                                    class="ms-auto shrink-0 text-xs tabular-nums"
+                                    [class]="
+                                      option.stock > 0
+                                        ? 'text-muted-foreground'
+                                        : 'text-destructive'
+                                    "
+                                  >
+                                    {{ option.stock > 0 ? stockLabel(option) : 'Sin stock' }}
+                                  </span>
+                                </hlm-combobox-item>
+                              }
+                            </div>
+                          </hlm-combobox-content>
+                        </hlm-combobox>
+                        @if (product) {
+                          <p hlmFieldDescription [class.text-destructive]="exceeds(i)">
+                            @if (product.stock > 0) {
+                              Quedan {{ stockLabel(product) }} en {{ data.lot.greenhouse.name }}.
+                            } @else {
+                              Sin stock en {{ data.lot.greenhouse.name }}.
+                            }
+                            @if (exceeds(i)) {
+                              Puedes guardarlo igual; el administrador lo revisará.
+                            }
+                          </p>
+                        }
+                        <hlm-field-error validator="required">Elige el producto.</hlm-field-error>
+                        <hlm-field-error validator="duplicate">
+                          Este producto ya está en otra fila.
+                        </hlm-field-error>
+                      </hlm-field>
+                      <hlm-field>
+                        <label hlmFieldLabel [for]="'mix-kilos-' + i">Kilos</label>
+                        <input
+                          hlmInput
+                          [id]="'mix-kilos-' + i"
+                          type="number"
+                          inputmode="decimal"
+                          min="0"
+                          step="any"
+                          formControlName="kilos"
+                          placeholder="Por ejemplo, 20"
+                        />
+                        <hlm-field-error validator="required">Escribe los kilos.</hlm-field-error>
+                        <hlm-field-error validator="min">Deben ser más de 0.</hlm-field-error>
+                      </hlm-field>
+                    </hlm-field-group>
+                  </fieldset>
+                }
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="outline"
+                  class="h-11 w-full text-base"
+                  [disabled]="form.controls.products.length >= 20"
+                  (click)="addProduct()"
+                >
+                  <ng-icon name="lucidePlus" size="16" aria-hidden="true" />
+                  Agregar producto
+                </button>
+              </div>
+
+              <hlm-field>
+                <label hlmFieldLabel for="mix-notes">Notas</label>
+                <textarea hlmTextarea id="mix-notes" formControlName="notes" rows="3"></textarea>
+              </hlm-field>
+            </hlm-field-group>
+          </div>
+
+          <div
+            hlmCardFooter
+            class="mt-6 flex flex-col-reverse gap-2 border-t pt-6 sm:flex-row sm:justify-end"
+          >
+            <a
+              hlmBtn
+              variant="ghost"
+              [routerLink]="backLink()"
+              class="h-11 w-full text-base sm:w-auto"
+              >Cancelar</a
+            >
+            <button
+              hlmBtn
+              type="submit"
+              class="h-11 w-full text-base sm:w-auto sm:px-6"
+              [disabled]="saving()"
+            >
+              @if (saving()) {
+                <hlm-spinner aria-label="Guardando" />
+              }
+              {{ isEdit() ? 'Guardar cambios' : 'Guardar preparado' }}
+            </button>
+          </div>
+        </form>
+      } @else {
+        <div hlmCardContent>
+          <p class="text-muted-foreground">
+            Este lote aún no tiene ciclo. Inicia uno desde la vista del lote para preparar.
+          </p>
+        </div>
+        <div hlmCardFooter>
+          <a hlmBtn [routerLink]="['/lots', data.lot.id]">Ir al lote</a>
+        </div>
+      }
+    </section>
+  }
+</div>

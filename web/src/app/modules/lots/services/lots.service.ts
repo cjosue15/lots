@@ -11,6 +11,7 @@ import type {
   LotSummary,
   RestorePreview,
 } from '../models/lot.model';
+import type { CycleMixes, Mix, MixDetail, MixInput, UpdateMix } from '../models/mix.model';
 import type { CatalogProduct } from '../models/product.model';
 
 @Service()
@@ -84,5 +85,37 @@ export class LotsService {
 
   getCycle(id: string): Observable<CycleDetail> {
     return this.http.get<CycleDetail>(`${this.api}/cycles/${id}`);
+  }
+
+  /** Mixes of a cycle (PLAN §15), and whether «Fertilización» is on. */
+  getMixes(cycleId: string): Observable<CycleMixes> {
+    return this.http.get<CycleMixes>(`${this.api}/cycles/${cycleId}/mixes`);
+  }
+
+  getMix(id: string): Observable<MixDetail> {
+    return this.http.get<MixDetail>(`${this.api}/mixes/${id}`);
+  }
+
+  /** Products a mix can take (Fertilizante, by weight), with their stock in the lot's greenhouse. */
+  getMixProducts(lotId: string): Observable<CatalogProduct[]> {
+    return this.http.get<CatalogProduct[]>(`${this.api}/lots/${lotId}/mix-products`);
+  }
+
+  createMix(cycleId: string, body: MixInput): Observable<Mix> {
+    return this.http.post<Mix>(`${this.api}/cycles/${cycleId}/mixes`, body);
+  }
+
+  updateMix(id: string, body: UpdateMix): Observable<Mix> {
+    return this.http.patch<Mix>(`${this.api}/mixes/${id}`, body);
+  }
+
+  /** «Descartar resto»: what was left was thrown away. */
+  discardMix(id: string): Observable<Mix> {
+    return this.http.post<Mix>(`${this.api}/mixes/${id}/discard`, {});
+  }
+
+  /** Its kilos go back to stock; only without applications in force. */
+  voidMix(id: string, reason: string): Observable<Mix> {
+    return this.http.post<Mix>(`${this.api}/mixes/${id}/void`, { reason });
   }
 }
