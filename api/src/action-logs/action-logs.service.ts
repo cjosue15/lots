@@ -16,6 +16,7 @@ import { round } from '../products/units.js';
 import type { AuthUser } from '../auth/auth-user.js';
 import { assertGreenhouse } from '../auth/greenhouse-scope.js';
 import { fromDbDate, todayInPeru, toDbDate } from '../common/peru-date.js';
+import { lockMixApplication, type MixApplication } from '../mixes/mix-application.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { type AppliedProductRow, ProductsService } from '../products/products.service.js';
 import {
@@ -40,6 +41,7 @@ import {
 } from './action-logs.schemas.js';
 
 const NO_PRODUCTS = 'Esta acción no lleva productos';
+const NO_MIX = 'Esta acción no lleva preparado';
 
 /** What restoring a voided log would leave below zero (PLAN §9). */
 export interface RestorePreview {
@@ -87,6 +89,7 @@ export class ActionLogsService {
     let actionId: string | null = null;
     let details: Prisma.JsonObject | null = null;
     let products: AppliedProductRow[] = [];
+    let mix: { mixId: string; liters: number } | null = null;
 
     if (body.actionId) {
       const action = await this.prisma.action.findUnique({ where: { id: body.actionId } });
@@ -102,34 +105,45 @@ export class ActionLogsService {
         date,
         cycle.lot.greenhouseId,
       );
+      mix = checkMix(action.detailType, body.mixId, body.mixLiters);
     } else {
       // "Otra acción": free name, optional phase, no extra fields.
       if (body.products?.length) {
         throw new BadRequestException(NO_PRODUCTS);
       }
+      if (body.mixId !== undefined || body.mixLiters !== undefined) {
+        throw new BadRequestException(NO_MIX);
+      }
       name = body.name!;
       phaseId = body.phaseId ? await this.assertPhase(body.phaseId) : null;
     }
 
-    const row = await this.prisma.actionLog.create({
-      data: {
-        cycleId,
-        actionId,
-        name,
-        phaseId,
-        date: toDbDate(date),
-        details: details ?? Prisma.DbNull,
-        notes: body.notes ?? null,
-        progress: body.progress ?? null,
-        userId: user.id,
-        products: {
-          create: products.map((row, order) =>
-            productCreate(row, order, date, user.id, cycle.lot.greenhouseId),
-          ),
-        },
+    const data = {
+      cycleId,
+      actionId,
+      name,
+      phaseId,
+      date: toDbDate(date),
+      details: details ?? Prisma.DbNull,
+      notes: body.notes ?? null,
+      progress: body.progress ?? null,
+      userId: user.id,
+      mixId: mix?.mixId ?? null,
+      mixLiters: mix?.liters ?? null,
+      products: {
+        create: products.map((row, order) =>
+          productCreate(row, order, date, user.id, cycle.lot.greenhouseId),
+        ),
       },
-      select: actionLogSelect,
-    });
+    } satisfies Prisma.ActionLogUncheckedCreateInput;
+
+    const row = mix
+      ? // The mix stays locked until the log is saved: two at once can't take the same liters.
+        await this.prisma.$transaction(async (tx) => {
+          await lockMixApplication(tx, { ...mix, cycleId, date });
+          return tx.actionLog.create({ data, select: actionLogSelect });
+        })
+      : await this.prisma.actionLog.create({ data, select: actionLogSelect });
     return toActionLogResponse(row, user);
   }
 
@@ -139,6 +153,7 @@ export class ActionLogsService {
       where: { id },
       include: {
         action: true,
+        mix: { select: { date: true } },
         cycle: { include: { lot: { select: { greenhouseId: true } } } },
         products: {
           orderBy: { order: 'asc' },
@@ -165,6 +180,9 @@ export class ActionLogsService {
       products: log.products.map(toSnapshot),
       progress: log.progress,
       notes: log.notes,
+      ...(log.mix && {
+        mix: { date: fromDbDate(log.mix.date), liters: log.mixLiters ?? 0 },
+      }),
     };
     const after = { ...before };
     // Applications take stock from their lot's greenhouse, which never changes.
@@ -175,6 +193,8 @@ export class ActionLogsService {
     }
     // Rows to write when products or the date change (the date moves their stock movements).
     let rows: (AppliedProductRow | ProductSnapshot)[] | null = null;
+    // Checked again, with the mix locked, when its mix, liters or date change.
+    let mixApp: MixApplication | null = null;
 
     if (log.action) {
       if (body.name !== undefined || body.phaseId !== undefined) {
@@ -194,9 +214,29 @@ export class ActionLogsService {
         );
         after.products = rows.map(toSnapshot);
       }
+      if (log.action.detailType === DetailType.MIX_APPLICATION) {
+        const mixId = body.mixId ?? log.mixId!;
+        const liters = body.mixLiters ?? log.mixLiters ?? 0;
+        if (mixId !== log.mixId || liters !== log.mixLiters || after.date !== before.date) {
+          mixApp = {
+            mixId,
+            cycleId: log.cycleId,
+            date: after.date,
+            liters,
+            logId: id,
+            previousLiters: mixId === log.mixId ? (log.mixLiters ?? 0) : undefined,
+          };
+          after.mix = { date: await this.mixDate(mixId), liters };
+        }
+      } else if (body.mixId !== undefined || body.mixLiters !== undefined) {
+        throw new BadRequestException(NO_MIX);
+      }
     } else {
       if (body.products?.length) {
         throw new BadRequestException(NO_PRODUCTS);
+      }
+      if (body.mixId !== undefined || body.mixLiters !== undefined) {
+        throw new BadRequestException(NO_MIX);
       }
       if (body.name !== undefined) after.name = body.name;
       if (body.phaseId !== undefined) {
@@ -217,37 +257,50 @@ export class ActionLogsService {
       return toActionLogResponse(row, user);
     }
 
+    const change = {
+      data: {
+        actionLogId: id,
+        userId: user.id,
+        before: before as unknown as Prisma.InputJsonValue,
+        after: after as unknown as Prisma.InputJsonValue,
+      },
+    } satisfies Prisma.ActionLogChangeCreateArgs;
+    const update = {
+      where: { id },
+      data: {
+        name: after.name,
+        phaseId: after.phaseId,
+        date: toDbDate(after.date),
+        details: (after.details as Prisma.InputJsonValue | null) ?? Prisma.DbNull,
+        notes: after.notes,
+        progress: after.progress,
+        mixId: mixApp?.mixId,
+        mixLiters: mixApp?.liters,
+        products: rows
+          ? {
+              deleteMany: {},
+              create: rows.map((row, order) =>
+                productCreate(row, order, after.date, user.id, greenhouseId),
+              ),
+            }
+          : undefined,
+      },
+      select: actionLogSelect,
+    } satisfies Prisma.ActionLogUpdateArgs;
+
     // The change row goes first so the returned log already counts as edited.
-    const [, row] = await this.prisma.$transaction([
-      this.prisma.actionLogChange.create({
-        data: {
-          actionLogId: id,
-          userId: user.id,
-          before: before as unknown as Prisma.InputJsonValue,
-          after: after as unknown as Prisma.InputJsonValue,
-        },
-      }),
-      this.prisma.actionLog.update({
-        where: { id },
-        data: {
-          name: after.name,
-          phaseId: after.phaseId,
-          date: toDbDate(after.date),
-          details: (after.details as Prisma.InputJsonValue | null) ?? Prisma.DbNull,
-          notes: after.notes,
-          progress: after.progress,
-          products: rows
-            ? {
-                deleteMany: {},
-                create: rows.map((row, order) =>
-                  productCreate(row, order, after.date, user.id, greenhouseId),
-                ),
-              }
-            : undefined,
-        },
-        select: actionLogSelect,
-      }),
-    ]);
+    const row = mixApp
+      ? await this.prisma.$transaction(async (tx) => {
+          await lockMixApplication(tx, mixApp);
+          await tx.actionLogChange.create(change);
+          return tx.actionLog.update(update);
+        })
+      : (
+          await this.prisma.$transaction([
+            this.prisma.actionLogChange.create(change),
+            this.prisma.actionLog.update(update),
+          ])
+        )[1];
     return toActionLogResponse(row, user);
   }
 
@@ -337,23 +390,42 @@ export class ActionLogsService {
       user: log.voidedBy?.displayName ?? null,
     };
 
+    const change = {
+      data: {
+        actionLogId: id,
+        userId: user.id,
+        before: { voided } as unknown as Prisma.InputJsonValue,
+        after: { voided: null },
+      },
+    } satisfies Prisma.ActionLogChangeCreateArgs;
+    const update = {
+      // A second, simultaneous restore finds it no longer voided.
+      where: { id, voidedAt: { not: null } },
+      data: { voidedAt: null, voidedById: null, voidReason: null },
+      select: actionLogSelect,
+    } satisfies Prisma.ActionLogUpdateArgs;
+
     try {
+      if (log.mixId) {
+        const { mixId } = log;
+        // Its liters are taken from the mix again: they must still fit (PLAN §15).
+        const row = await this.prisma.$transaction(async (tx) => {
+          await lockMixApplication(tx, {
+            mixId,
+            cycleId: log.cycleId,
+            date: fromDbDate(log.date),
+            liters: log.mixLiters ?? 0,
+            logId: id,
+          });
+          await tx.actionLogChange.create(change);
+          return tx.actionLog.update(update);
+        });
+        return toActionLogResponse(row, user);
+      }
       // The change row goes first so the returned log already counts as edited.
       const [, row] = await this.prisma.$transaction([
-        this.prisma.actionLogChange.create({
-          data: {
-            actionLogId: id,
-            userId: user.id,
-            before: { voided } as unknown as Prisma.InputJsonValue,
-            after: { voided: null },
-          },
-        }),
-        this.prisma.actionLog.update({
-          // A second, simultaneous restore finds it no longer voided.
-          where: { id, voidedAt: { not: null } },
-          data: { voidedAt: null, voidedById: null, voidReason: null },
-          select: actionLogSelect,
-        }),
+        this.prisma.actionLogChange.create(change),
+        this.prisma.actionLog.update(update),
         this.prisma.stockMovement.createMany({
           data: rows.flatMap((row, i) =>
             row.movement
@@ -393,7 +465,10 @@ export class ActionLogsService {
       where: { id },
       select: {
         userId: true,
+        cycleId: true,
         date: true,
+        mixId: true,
+        mixLiters: true,
         voidedAt: true,
         voidReason: true,
         voidedBy: { select: { displayName: true } },
@@ -564,6 +639,13 @@ export class ActionLogsService {
     return products;
   }
 
+  /** The date that names a mix in the log's history; the lock checks the rest. */
+  private async mixDate(mixId: string): Promise<string> {
+    const mix = await this.prisma.mix.findUnique({ where: { id: mixId }, select: { date: true } });
+    if (!mix) throw new BadRequestException('El preparado no es de este ciclo');
+    return fromDbDate(mix.date);
+  }
+
   private async assertPhase(phaseId: string): Promise<string> {
     const phase = await this.prisma.phase.findUnique({ where: { id: phaseId } });
     if (!phase) {
@@ -583,6 +665,24 @@ export class ActionLogsService {
       throw new BadRequestException('La fecha es posterior al cierre del ciclo');
     }
   }
+}
+
+/**
+ * A MIX_APPLICATION log («Fertilización», PLAN §15) takes liters of one of the
+ * cycle's mixes, and only it does.
+ */
+function checkMix(
+  type: DetailType,
+  mixId: string | undefined,
+  liters: number | undefined,
+): { mixId: string; liters: number } | null {
+  if (type !== DetailType.MIX_APPLICATION) {
+    if (mixId !== undefined || liters !== undefined) throw new BadRequestException(NO_MIX);
+    return null;
+  }
+  if (!mixId) throw new BadRequestException('Elige el preparado');
+  if (liters === undefined) throw new BadRequestException('Escribe los litros aplicados');
+  return { mixId, liters };
 }
 
 const toSnapshot = ({ product, dose, doseUnit, method }: ProductSnapshot): ProductSnapshot => ({

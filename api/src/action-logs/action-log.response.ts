@@ -13,6 +13,8 @@ export const actionLogSelect = {
   details: true,
   notes: true,
   progress: true,
+  mixLiters: true,
+  mix: { select: { id: true, date: true } },
   products: {
     orderBy: { order: 'asc' },
     select: { productId: true, product: true, dose: true, doseUnit: true, method: true },
@@ -48,6 +50,8 @@ export interface ActionLogResponse {
     doseUnit: DoseUnit | null;
     method: ApplicationMethod | null;
   }[];
+  /** MIX_APPLICATION only: the mix applied (named by its date) and how many liters (PLAN §15). */
+  mix: { id: string; date: string; liters: number } | null;
   notes: string | null;
   /** 1 to 99 while unfinished; null = finished (PLAN §8, "Avance"). */
   progress: number | null;
@@ -84,6 +88,9 @@ export function toActionLogResponse(
     date: fromDbDate(row.date),
     details: row.details,
     products: row.products,
+    mix: row.mix
+      ? { id: row.mix.id, date: fromDbDate(row.mix.date), liters: row.mixLiters ?? 0 }
+      : null,
     notes: row.notes,
     progress: row.progress,
     continuesFrom,

@@ -16,6 +16,13 @@ export interface VoidSnapshot {
   user: string | null;
 }
 
+/** The mix of a «Fertilización» log as history shows it (PLAN §15). */
+export interface MixSnapshot {
+  /** The mix's date, `YYYY-MM-DD`: how the form names it. */
+  date: string;
+  liters: number;
+}
+
 /** Snapshot stored in ActionLogChange.before / after. */
 export interface LogSnapshot {
   name: string;
@@ -27,6 +34,8 @@ export interface LogSnapshot {
   notes: string | null;
   /** Missing in changes saved before the field: read as null (finished). */
   progress?: number | null;
+  /** MIX_APPLICATION: the mix (by its date) and the liters applied. */
+  mix?: MixSnapshot | null;
   /** Only in a restore: the void it undid (before) and null (after). */
   voided?: VoidSnapshot | null;
 }
@@ -37,6 +46,7 @@ export type ChangedField =
   | 'date'
   | 'details'
   | 'products'
+  | 'mix'
   | 'progress'
   | 'notes'
   | 'voided';
@@ -53,6 +63,7 @@ const FIELDS: ReadonlyArray<[keyof LogSnapshot, ChangedField]> = [
   ['date', 'date'],
   ['details', 'details'],
   ['products', 'products'],
+  ['mix', 'mix'],
   ['progress', 'progress'],
   ['notes', 'notes'],
   ['voided', 'voided'],
