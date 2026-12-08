@@ -39,6 +39,18 @@ export interface CycleMixes {
   mixes: MixResponse[];
 }
 
+/** A mix with where it belongs, for the edit form. */
+export interface MixDetail extends MixResponse {
+  lot: { id: string; number: number; greenhouse: { id: string; name: string } };
+  cycle: {
+    id: string;
+    number: number;
+    status: 'ACTIVE' | 'CLOSED';
+    startDate: string;
+    endDate: string | null;
+  };
+}
+
 /** One product of a mix as it is sent. */
 interface MixProductInput {
   productId: string;
@@ -74,6 +86,43 @@ export class MixesService {
       }),
     ]);
     return { enabled, mixes: rows.map((row) => toMixResponse(row, user)) };
+  }
+
+  async findOne(id: string, user: AuthUser): Promise<MixDetail> {
+    const row = await this.prisma.mix.findUnique({
+      where: { id },
+      select: {
+        ...mixSelect,
+        cycle: {
+          select: {
+            id: true,
+            number: true,
+            status: true,
+            startDate: true,
+            endDate: true,
+            lot: {
+              select: {
+                id: true,
+                number: true,
+                greenhouse: { select: { id: true, name: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!row) throw new NotFoundException('El preparado no existe');
+    const { lot, ...cycle } = row.cycle;
+    assertGreenhouse(user, lot.greenhouse.id);
+    return {
+      ...toMixResponse(row, user),
+      lot,
+      cycle: {
+        ...cycle,
+        startDate: fromDbDate(cycle.startDate),
+        endDate: cycle.endDate ? fromDbDate(cycle.endDate) : null,
+      },
+    };
   }
 
   /** Products a mix can take, with their stock in the lot's greenhouse. */

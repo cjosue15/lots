@@ -12,7 +12,11 @@ import {
   type VoidMix,
   voidMixSchema,
 } from './mixes.schemas.js';
-import { type CycleMixes, MixesService } from './mixes.service.js';
+import {
+  type CycleMixes,
+  type MixDetail,
+  MixesService,
+} from './mixes.service.js';
 
 /** Mixes for «Fertilización» (PLAN §15). */
 @Controller()
@@ -43,6 +47,14 @@ export class MixesController {
     @CurrentUser() user: AuthUser,
   ): Promise<MixResponse> {
     return this.mixes.create(cycleId, body, user);
+  }
+
+  @Get('mixes/:id')
+  findOne(
+    @Param('id', { schema: uuidParam }) id: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<MixDetail> {
+    return this.mixes.findOne(id, user);
   }
 
   @Patch('mixes/:id')
