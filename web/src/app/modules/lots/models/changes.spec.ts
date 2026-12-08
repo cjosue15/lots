@@ -67,20 +67,20 @@ describe('describeChange', () => {
     expect(line.wasEmpty).toBe(false);
   });
 
-  it('shows a change of mix or liters', () => {
+  it('shows a change of the application', () => {
     expect(
       describeChange([
         {
           field: 'mix',
-          before: { date: '2026-12-03', liters: 300 },
-          after: { date: '2026-12-03', liters: 250 },
+          before: { liters: 300, cylinders: [{ cylinder: 1, liters: 300 }], lots: [1, 2] },
+          after: { liters: 250, cylinders: [{ cylinder: 1, liters: 250 }], lots: [1] },
         },
       ]),
     ).toEqual([
       {
-        label: 'Preparado',
-        before: 'Preparado del 3 dic 2026: 300 L',
-        after: 'Preparado del 3 dic 2026: 250 L',
+        label: 'Aplicación',
+        before: '300 L entre los lotes 1 y 2 · Cil. 1: 300 L',
+        after: '250 L en el lote 1 · Cil. 1: 250 L',
         wasEmpty: false,
       },
     ]);

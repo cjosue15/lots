@@ -8,8 +8,10 @@ import {
   lucideBan,
   lucideChevronDown,
   lucideChevronLeft,
+  lucideDroplets,
   lucidePencil,
   lucidePlus,
+  lucideRotateCcw,
   lucideTrash2,
 } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
@@ -21,12 +23,21 @@ import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { formatDay } from '../../../../shared/peru-date';
 import { LoadErrorComponent } from '../../../../shared/ui/load-error.component';
-import { closedReason, formatKilos, formatLiters, type Mix } from '../../models/mix.model';
+import {
+  closedReason,
+  describeApplication,
+  describeCylinders,
+  formatKilos,
+  formatLiters,
+  type Mix,
+  type MixApplication,
+} from '../../models/mix.model';
 import { LotsService } from '../../services/lots.service';
 
 /**
  * A greenhouse's fertilizer cylinders (PLAN §15): what each one holds and has
- * left, and where to fill, edit, discard or void a filling.
+ * left, where to fill, edit, discard or void a filling, and its
+ * «Fertilización» applications.
  */
 @Component({
   selector: 'app-cylinders',
@@ -46,8 +57,10 @@ import { LotsService } from '../../services/lots.service';
       lucideBan,
       lucideChevronDown,
       lucideChevronLeft,
+      lucideDroplets,
       lucidePencil,
       lucidePlus,
+      lucideRotateCcw,
       lucideTrash2,
     }),
   ],
@@ -64,6 +77,11 @@ export class CylindersComponent {
     stream: ({ params: id }) => this.lotsService.getCylinders(id),
   });
 
+  protected readonly applications = rxResource({
+    params: () => this.greenhouseId(),
+    stream: ({ params: id }) => this.lotsService.getMixApplications(id),
+  });
+
   protected readonly busy = signal(false);
   protected readonly voidReason = signal('');
 
@@ -71,6 +89,14 @@ export class CylindersComponent {
   protected readonly kilos = formatKilos;
   protected readonly day = formatDay;
   protected readonly closedReason = closedReason;
+  protected readonly describeApplication = (app: MixApplication) =>
+    describeApplication({ liters: app.liters, lots: app.lots.map((l) => l.number) });
+  protected readonly describeCylinders = describeCylinders;
+
+  /** Some cylinder has mix and some lot an active cycle. */
+  protected canApply(data: { cylinders: { mix: Mix | null }[]; lots: unknown[] }): boolean {
+    return data.lots.length > 0 && data.cylinders.some((c) => (c.mix?.remainingLiters ?? 0) > 0);
+  }
 
   protected setVoidReason(event: Event): void {
     this.voidReason.set((event.target as HTMLTextAreaElement).value);
@@ -96,9 +122,29 @@ export class CylindersComponent {
     );
   }
 
+  protected voidApplication(app: MixApplication, close: () => void): Promise<void> {
+    const reason = this.voidReason().trim();
+    if (!reason) return Promise.resolve();
+    return this.run(
+      close,
+      this.lotsService.voidMixApplication(app.id, reason),
+      'Fertilización anulada',
+      'anular la fertilización',
+    );
+  }
+
+  protected restoreApplication(app: MixApplication, close: () => void): Promise<void> {
+    return this.run(
+      close,
+      this.lotsService.restoreMixApplication(app.id),
+      'Fertilización restaurada',
+      'restaurar la fertilización',
+    );
+  }
+
   private async run(
     close: () => void,
-    request: Observable<Mix>,
+    request: Observable<unknown>,
     done: string,
     what: string,
   ): Promise<void> {
@@ -108,17 +154,22 @@ export class CylindersComponent {
       await firstValueFrom(request);
       close();
       toast.success(done);
-      this.data.reload();
+      this.reload();
     } catch (error) {
       if (error instanceof HttpErrorResponse && [403, 409].includes(error.status)) {
         close();
         toast.error(error.error?.message ?? `No se pudo ${what}`);
-        this.data.reload();
+        this.reload();
       } else if (!(error instanceof HttpErrorResponse) || error.status !== 401) {
         toast.error(`No se pudo ${what}. Inténtalo de nuevo.`);
       }
     } finally {
       this.busy.set(false);
     }
+  }
+
+  private reload(): void {
+    this.data.reload();
+    this.applications.reload();
   }
 }

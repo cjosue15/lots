@@ -32,6 +32,22 @@ export const lotsRoutes: Routes = [
       import('./features/mix-form/mix-form.component').then((m) => m.MixFormComponent),
   },
   {
+    path: 'greenhouses/:greenhouseId/fertilizations/new',
+    title: 'Registrar fertilización | Oro Verde',
+    loadComponent: () =>
+      import('./features/application-form/application-form.component').then(
+        (m) => m.ApplicationFormComponent,
+      ),
+  },
+  {
+    path: 'fertilizations/:applicationId/edit',
+    title: 'Editar fertilización | Oro Verde',
+    loadComponent: () =>
+      import('./features/application-form/application-form.component').then(
+        (m) => m.ApplicationFormComponent,
+      ),
+  },
+  {
     path: 'mixes/:mixId/edit',
     title: 'Editar cilindro | Oro Verde',
     loadComponent: () =>

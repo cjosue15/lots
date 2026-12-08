@@ -53,14 +53,37 @@ describe('describeDetails', () => {
   });
 });
 
-describe('describeLogDetails with a mix', () => {
-  it('names the mix by its date, with the liters applied', () => {
+describe('describeLogDetails with a fertilization', () => {
+  it('shows the liters among its lots, then each cylinder', () => {
     expect(
       describeLogDetails({
         products: [],
         details: null,
-        mix: { id: 'm1', date: '2026-12-03', liters: 250.5 },
+        mixApplication: {
+          id: 'a1',
+          liters: 300,
+          cylinders: [
+            { cylinder: 3, liters: 100 },
+            { cylinder: 1, liters: 200 },
+          ],
+          lots: [4, 1, 2],
+        },
       }),
-    ).toEqual(['Preparado del 3 dic 2026: 250.5 L']);
+    ).toEqual(['300 L entre los lotes 1, 2 y 4', 'Cil. 1: 200 L, Cil. 3: 100 L']);
+  });
+
+  it('names a single lot', () => {
+    expect(
+      describeLogDetails({
+        products: [],
+        details: null,
+        mixApplication: {
+          id: 'a1',
+          liters: 50.5,
+          cylinders: [{ cylinder: 2, liters: 50.5 }],
+          lots: [7],
+        },
+      }),
+    ).toEqual(['50.5 L en el lote 7', 'Cil. 2: 50.5 L']);
   });
 });

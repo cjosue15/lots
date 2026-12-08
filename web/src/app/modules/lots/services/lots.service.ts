@@ -11,7 +11,16 @@ import type {
   LotSummary,
   RestorePreview,
 } from '../models/lot.model';
-import type { GreenhouseCylinders, Mix, MixDetail, MixInput, UpdateMix } from '../models/mix.model';
+import type {
+  GreenhouseCylinders,
+  Mix,
+  MixApplication,
+  MixApplicationInput,
+  MixDetail,
+  MixInput,
+  UpdateMix,
+  UpdateMixApplication,
+} from '../models/mix.model';
 import type { CatalogProduct } from '../models/product.model';
 
 @Service()
@@ -129,5 +138,41 @@ export class LotsService {
   /** Its kilos go back to stock; only without applications in force. */
   voidMix(id: string, reason: string): Observable<Mix> {
     return this.http.post<Mix>(`${this.api}/mixes/${id}/void`, { reason });
+  }
+
+  /** A greenhouse's «Fertilización» applications, newest first. */
+  getMixApplications(greenhouseId: string): Observable<MixApplication[]> {
+    return this.http.get<MixApplication[]>(
+      `${this.api}/greenhouses/${greenhouseId}/mix-applications`,
+    );
+  }
+
+  getMixApplication(id: string): Observable<MixApplication> {
+    return this.http.get<MixApplication>(`${this.api}/mix-applications/${id}`);
+  }
+
+  /** One log per lot; the liters leave the cylinders. */
+  createMixApplication(
+    greenhouseId: string,
+    body: MixApplicationInput,
+  ): Observable<MixApplication> {
+    return this.http.post<MixApplication>(
+      `${this.api}/greenhouses/${greenhouseId}/mix-applications`,
+      body,
+    );
+  }
+
+  updateMixApplication(id: string, body: UpdateMixApplication): Observable<MixApplication> {
+    return this.http.patch<MixApplication>(`${this.api}/mix-applications/${id}`, body);
+  }
+
+  /** Voids it and its logs; its liters go back to the cylinders. */
+  voidMixApplication(id: string, reason: string): Observable<MixApplication> {
+    return this.http.post<MixApplication>(`${this.api}/mix-applications/${id}/void`, { reason });
+  }
+
+  /** Counts again; fails when a cylinder no longer has its liters. */
+  restoreMixApplication(id: string): Observable<MixApplication> {
+    return this.http.post<MixApplication>(`${this.api}/mix-applications/${id}/restore`, {});
   }
 }

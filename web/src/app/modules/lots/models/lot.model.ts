@@ -73,6 +73,15 @@ export interface LotSummary {
   cycle: CycleSummary | null;
 }
 
+/** The application of a «Fertilización» log: all its lots and cylinders together. */
+export interface MixApplicationSummary {
+  id: string;
+  liters: number;
+  cylinders: { cylinder: number; liters: number }[];
+  /** Numbers of its lots, the log's own included. */
+  lots: number[];
+}
+
 export interface ActionLog {
   id: string;
   cycleId: string;
@@ -84,8 +93,11 @@ export interface ActionLog {
   details: Record<string, unknown> | null;
   /** APPLICATION, IRRIGATION_MIX and SPRAY logs only; empty otherwise. */
   products: ApplicationProduct[];
-  /** MIX_APPLICATION («Fertilización», PLAN §15): the mix, named by its date, and the liters applied. */
-  mix: { id: string; date: string; liters: number } | null;
+  /**
+   * MIX_APPLICATION («Fertilización», PLAN §15): the greenhouse application it
+   * belongs to. Such logs change only from the cylinders screen.
+   */
+  mixApplication: MixApplicationSummary | null;
   notes: string | null;
   /** 1 to 99 while unfinished; null = finished (PLAN §8, "Avance"). */
   progress: number | null;
@@ -129,10 +141,11 @@ export interface LotRef {
 export type ChangedField =
   'name' | 'phase' | 'date' | 'details' | 'products' | 'mix' | 'progress' | 'notes' | 'voided';
 
-/** The mix of a «Fertilización» log as its history keeps it. */
+/** The application of a «Fertilización» log as its history keeps it. */
 export interface MixSnapshot {
-  date: string;
   liters: number;
+  cylinders: { cylinder: number; liters: number }[];
+  lots: number[];
 }
 
 /** What restoring a voided log would leave below zero (PLAN §9). */

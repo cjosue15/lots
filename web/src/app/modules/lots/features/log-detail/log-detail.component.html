@@ -146,6 +146,18 @@
             }
           }
 
+          @if (log.mixApplication) {
+            <dt class="text-muted-foreground">Aplicación</dt>
+            <dd>
+              Se registra para todos sus lotes y se edita o anula desde los cilindros.
+              <a
+                class="mt-1 block font-medium underline underline-offset-4 hover:text-primary"
+                [routerLink]="['/greenhouses', log.lot.greenhouse.id, 'cylinders']"
+                >Ver los cilindros de {{ log.lot.greenhouse.name }}</a
+              >
+            </dd>
+          }
+
           @if (log.progress || log.continuesFrom) {
             <dt class="text-muted-foreground">Avance</dt>
             <dd class="flex flex-wrap items-center gap-x-1.5">

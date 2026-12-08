@@ -1,4 +1,12 @@
-import { closedReason, isOpen, type Mix, mixSummary } from './mix.model';
+import {
+  closedReason,
+  describeCylinders,
+  isOpen,
+  joinNumbers,
+  litersFromLevel,
+  type Mix,
+  mixSummary,
+} from './mix.model';
 
 const mix = (over: Partial<Mix> = {}): Mix => ({
   id: 'm1',
@@ -44,5 +52,36 @@ describe('mix model', () => {
     expect(
       closedReason(mix({ remainingLiters: 0, voided: { at: '', reason: 'x', user: null } })),
     ).toBe('Anulado');
+  });
+});
+
+describe('joinNumbers', () => {
+  it('sorts and joins with «y»', () => {
+    expect(joinNumbers([4, 1, 2])).toBe('1, 2 y 4');
+    expect(joinNumbers([3, 1])).toBe('1 y 3');
+    expect(joinNumbers([5])).toBe('5');
+  });
+});
+
+describe('litersFromLevel', () => {
+  it('takes the level from what the cylinder had', () => {
+    expect(litersFromLevel(800, 550)).toBe(250);
+    expect(litersFromLevel(800, 799.25)).toBe(0.75);
+  });
+
+  it('is 0 while the level is empty', () => {
+    expect(litersFromLevel(800, null)).toBe(0);
+  });
+});
+
+describe('describeCylinders', () => {
+  it('adds up two fillings of the same cylinder', () => {
+    expect(
+      describeCylinders([
+        { cylinder: 2, liters: 80 },
+        { cylinder: 1, liters: 100 },
+        { cylinder: 2, liters: 50 },
+      ]),
+    ).toBe('Cil. 1: 100 L, Cil. 2: 130 L');
   });
 });

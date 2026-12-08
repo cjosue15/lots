@@ -99,3 +99,80 @@ export function closedReason(mix: Mix): string {
   if (mix.remainingLiters > 0) return 'Se volvió a llenar';
   return 'Usado completo';
 }
+
+/** A «Fertilización» of a greenhouse: liters from its cylinders for some lots (PLAN §15). */
+export interface MixApplication {
+  id: string;
+  greenhouseId: string;
+  date: string;
+  /** All its cylinders together, for all its lots: not split among them. */
+  liters: number;
+  cylinders: { mixId: string; cylinder: number; liters: number }[];
+  /** Its lots, each with the log it put in the lot's timeline. */
+  lots: { id: string; number: number; logId: string }[];
+  notes: string | null;
+  user: Person;
+  voided: { at: string; reason: string; user: Person | null } | null;
+  canEdit: boolean;
+  canRestore: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MixApplicationInput {
+  date?: string;
+  lotIds: string[];
+  /** Liters taken from each cylinder used. */
+  cylinders: { mixId: string; liters: number }[];
+  notes?: string;
+}
+
+export type UpdateMixApplication = Partial<Omit<MixApplicationInput, 'notes'>> & {
+  notes?: string | null;
+};
+
+/** What an application took, as its logs and history show it. */
+export interface ApplicationTotals {
+  liters: number;
+  cylinders: { cylinder: number; liters: number }[];
+  lots: number[];
+}
+
+/** "1, 2 y 4" */
+export function joinNumbers(numbers: number[]): string {
+  const sorted = [...numbers].sort((a, b) => a - b).map(String);
+  return sorted.length < 2
+    ? (sorted[0] ?? '')
+    : `${sorted.slice(0, -1).join(', ')} y ${sorted.at(-1)}`;
+}
+
+/** "300 L entre los lotes 1, 2 y 4", or "300 L en el lote 2" for one. */
+export function describeApplication(app: Pick<ApplicationTotals, 'liters' | 'lots'>): string {
+  const liters = formatLiters(app.liters);
+  return app.lots.length === 1
+    ? `${liters} en el lote ${app.lots[0]}`
+    : `${liters} entre los lotes ${joinNumbers(app.lots)}`;
+}
+
+/**
+ * "Cil. 1: 200 L, Cil. 3: 100 L". Two fillings of the same cylinder (one used
+ * up, then the new one) count as one cylinder.
+ */
+export function describeCylinders(cylinders: ApplicationTotals['cylinders']): string {
+  const byCylinder = new Map<number, number>();
+  for (const c of cylinders) {
+    byCylinder.set(c.cylinder, (byCylinder.get(c.cylinder) ?? 0) + c.liters);
+  }
+  return [...byCylinder]
+    .sort(([a], [b]) => a - b)
+    .map(
+      ([cylinder, liters]) => `Cil. ${cylinder}: ${formatLiters(Math.round(liters * 100) / 100)}`,
+    )
+    .join(', ');
+}
+
+/** Liters taken by an application, from the dipstick: what it had minus the level now. */
+export function litersFromLevel(before: number, level: number | null): number {
+  if (level === null || Number.isNaN(level)) return 0;
+  return Math.round((before - level) * 100) / 100;
+}

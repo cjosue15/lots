@@ -21,9 +21,21 @@
       (retry)="data.reload()"
     />
   } @else if (data.value(); as data) {
-    <header class="mt-3 px-1">
-      <p class="text-sm text-muted-foreground">{{ data.greenhouse.name }}</p>
-      <h1 class="text-2xl font-semibold">Cilindros</h1>
+    <header class="mt-3 flex flex-wrap items-end justify-between gap-3 px-1">
+      <div>
+        <p class="text-sm text-muted-foreground">{{ data.greenhouse.name }}</p>
+        <h1 class="text-2xl font-semibold">Cilindros</h1>
+      </div>
+      @if (data.enabled && canApply(data)) {
+        <a
+          hlmBtn
+          class="h-11 text-base"
+          [routerLink]="['/greenhouses', data.greenhouse.id, 'fertilizations', 'new']"
+        >
+          <ng-icon name="lucideDroplets" size="16" aria-hidden="true" />
+          Registrar fertilización
+        </a>
+      }
     </header>
 
     @if (!data.enabled) {
@@ -80,6 +92,180 @@
           </li>
         }
       </ul>
+
+      <section class="mt-8" aria-labelledby="applications-title">
+        <h2 id="applications-title" class="px-1 text-lg font-semibold">Fertilizaciones</h2>
+        @if (applications.isLoading() && !applications.hasValue()) {
+          <hlm-skeleton
+            class="mt-3 block h-24 w-full rounded-lg"
+            aria-busy="true"
+            aria-label="Cargando fertilizaciones"
+          />
+        } @else if (applications.error(); as error) {
+          <app-load-error
+            class="mt-3 block"
+            what="las fertilizaciones"
+            [error]="error"
+            (retry)="applications.reload()"
+          />
+        } @else {
+          <ul class="mt-3 flex flex-col gap-3">
+            @for (app of applications.value() ?? []; track app.id) {
+              <li
+                class="scroll-mt-4 rounded-lg border bg-card p-4"
+                [id]="'application-' + app.id"
+                [class.opacity-60]="app.voided"
+              >
+                <div class="flex items-baseline justify-between gap-2">
+                  <h3 class="font-medium tabular-nums" [class.line-through]="app.voided">
+                    {{ day(app.date) }} · {{ describeApplication(app) }}
+                  </h3>
+                  @if (app.voided) {
+                    <span class="shrink-0 rounded border px-1.5 py-0.5 text-xs font-medium">
+                      Anulada
+                    </span>
+                  }
+                </div>
+                <p class="mt-1 text-sm tabular-nums" [class.line-through]="app.voided">
+                  {{ describeCylinders(app.cylinders) }}
+                </p>
+                <p class="mt-2 flex flex-wrap gap-1.5 text-sm">
+                  @for (lot of app.lots; track lot.id) {
+                    <a
+                      class="rounded border px-2 py-0.5 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                      [routerLink]="['/logs', lot.logId]"
+                      [attr.aria-label]="'Ver el registro del lote ' + lot.number"
+                      >Lote {{ lot.number }}</a
+                    >
+                  }
+                </p>
+                @if (app.notes) {
+                  <p class="mt-2 text-sm whitespace-pre-line">{{ app.notes }}</p>
+                }
+                @if (app.voided; as voided) {
+                  <p class="mt-1 text-sm text-muted-foreground">Motivo: {{ voided.reason }}</p>
+                }
+                <p class="mt-2 text-xs text-muted-foreground">{{ app.user.displayName }}</p>
+
+                @if (app.canEdit) {
+                  <div class="mt-3 flex flex-wrap gap-2">
+                    <a
+                      hlmBtn
+                      variant="outline"
+                      size="sm"
+                      [routerLink]="['/fertilizations', app.id, 'edit']"
+                      [attr.aria-label]="'Editar la fertilización del ' + day(app.date)"
+                    >
+                      <ng-icon name="lucidePencil" size="14" aria-hidden="true" />
+                      Editar
+                    </a>
+                    <hlm-alert-dialog>
+                      <button
+                        hlmAlertDialogTrigger
+                        hlmBtn
+                        variant="ghost"
+                        size="sm"
+                        class="text-destructive"
+                        [disabled]="busy()"
+                        (click)="voidReason.set('')"
+                      >
+                        <ng-icon name="lucideBan" size="14" aria-hidden="true" />
+                        Anular
+                      </button>
+                      <hlm-alert-dialog-content *hlmAlertDialogPortal="let ctx">
+                        <hlm-alert-dialog-header>
+                          <h2 hlmAlertDialogTitle>
+                            ¿Anular la fertilización del {{ day(app.date) }}?
+                          </h2>
+                          <p hlmAlertDialogDescription>
+                            Sus {{ liters(app.liters) }} vuelven a los cilindros y su registro queda
+                            tachado en cada lote.
+                          </p>
+                        </hlm-alert-dialog-header>
+                        <div class="grid gap-2">
+                          <label for="application-void-reason" class="text-sm font-medium"
+                            >Motivo</label
+                          >
+                          <textarea
+                            hlmTextarea
+                            id="application-void-reason"
+                            rows="3"
+                            maxlength="500"
+                            placeholder="Por ejemplo: se registró dos veces"
+                            [value]="voidReason()"
+                            (input)="setVoidReason($event)"
+                          ></textarea>
+                        </div>
+                        <hlm-alert-dialog-footer>
+                          <button hlmAlertDialogCancel [disabled]="busy()">Cancelar</button>
+                          <button
+                            hlmBtn
+                            variant="destructive"
+                            [disabled]="!voidReason().trim() || busy()"
+                            (click)="voidApplication(app, ctx.close)"
+                          >
+                            @if (busy()) {
+                              <hlm-spinner aria-label="Anulando" />
+                            }
+                            Anular fertilización
+                          </button>
+                        </hlm-alert-dialog-footer>
+                      </hlm-alert-dialog-content>
+                    </hlm-alert-dialog>
+                  </div>
+                }
+                @if (app.canRestore) {
+                  <hlm-alert-dialog>
+                    <button
+                      hlmAlertDialogTrigger
+                      hlmBtn
+                      variant="outline"
+                      size="sm"
+                      class="mt-3"
+                      [disabled]="busy()"
+                    >
+                      <ng-icon name="lucideRotateCcw" size="14" aria-hidden="true" />
+                      Restaurar
+                    </button>
+                    <hlm-alert-dialog-content *hlmAlertDialogPortal="let ctx">
+                      <hlm-alert-dialog-header>
+                        <h2 hlmAlertDialogTitle>
+                          ¿Restaurar la fertilización del {{ day(app.date) }}?
+                        </h2>
+                        <p hlmAlertDialogDescription>
+                          Vuelve a tomar {{ liters(app.liters) }} de los cilindros y su registro
+                          cuenta otra vez en cada lote. Si a un cilindro ya no le quedan esos
+                          litros, no se podrá restaurar.
+                        </p>
+                      </hlm-alert-dialog-header>
+                      <hlm-alert-dialog-footer>
+                        <button hlmAlertDialogCancel [disabled]="busy()">Cancelar</button>
+                        <button
+                          hlmBtn
+                          [disabled]="busy()"
+                          (click)="restoreApplication(app, ctx.close)"
+                        >
+                          @if (busy()) {
+                            <hlm-spinner aria-label="Restaurando" />
+                          }
+                          Restaurar
+                        </button>
+                      </hlm-alert-dialog-footer>
+                    </hlm-alert-dialog-content>
+                  </hlm-alert-dialog>
+                }
+              </li>
+            } @empty {
+              <li class="rounded-lg border border-dashed p-6 text-center">
+                <p class="font-medium">Todavía no hay fertilizaciones.</p>
+                <p class="mt-1 text-sm text-muted-foreground">
+                  Se registran con «Registrar fertilización» cuando algún cilindro tiene mezcla.
+                </p>
+              </li>
+            }
+          </ul>
+        }
+      </section>
 
       @if (data.previous.length) {
         <details class="group mt-6">

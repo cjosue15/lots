@@ -1,5 +1,5 @@
-import { formatDay } from '../../../shared/peru-date';
 import { FERTILIZER_RESULTS, SPRAYERS } from './action.model';
+import { type ApplicationTotals, describeApplication, describeCylinders } from './mix.model';
 import type { ActionLog, ApplicationMethod, ApplicationProduct, DoseUnit } from './lot.model';
 
 /**
@@ -67,18 +67,17 @@ export function describeProduct(p: ApplicationProduct): string {
   return extra ? `${p.product}: ${extra}` : p.product;
 }
 
-/** "Preparado del 3 dic 2026: 300 L" (PLAN §15). */
-export function describeMix(mix: { date: string; liters: number }): string {
-  const liters = mix.liters.toLocaleString('es-PE', { maximumFractionDigits: 2 });
-  return `Preparado del ${formatDay(mix.date)}: ${liters} L`;
+/** "300 L entre los lotes 1, 2 y 4", then "Cil. 1: 200 L, Cil. 3: 100 L" (PLAN §15). */
+export function describeMixApplication(app: ApplicationTotals): string[] {
+  return [describeApplication(app), describeCylinders(app.cylinders)];
 }
 
-/** Everything a log recorded beyond its name: its mix or products first, then details. */
+/** Everything a log recorded beyond its name: its application or products first, then details. */
 export function describeLogDetails(
-  log: Pick<ActionLog, 'details' | 'products'> & Partial<Pick<ActionLog, 'mix'>>,
+  log: Pick<ActionLog, 'details' | 'products'> & Partial<Pick<ActionLog, 'mixApplication'>>,
 ): string[] {
   return [
-    ...(log.mix ? [describeMix(log.mix)] : []),
+    ...(log.mixApplication ? describeMixApplication(log.mixApplication) : []),
     ...log.products.map(describeProduct),
     ...describeDetails(log.details),
   ];
