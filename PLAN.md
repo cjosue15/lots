@@ -364,12 +364,12 @@ Resultado: **una consulta a Supabase por usuario y por token**, es decir, aproxi
 4. **Frontend para celular:** vista general, vista del lote y formulario de registro.
 5. **Historial:** historial de ciclos, edición con `registro_cambio` y detalle del registro.
 6. **Administración web y despliegue** en Dokploy.
-7. **Piloto** con los 4 ingenieros y ajustes.
+7. ~~**Piloto** con los 4 ingenieros y ajustes.~~ (hecho)
 
 ## 13. Pendientes antes de construir
 
 - ~~Integración de la autenticación~~: resuelta (§11.1).
-- **Usuarios en `lotes`:** hoy hay 1 `admin` y 1 `employee`. Faltan las cuentas y membresías `employee` de los otros 3 ingenieros; las crea el usuario a mano en Supabase.
+- ~~Usuarios en `lotes`~~: resuelta. Ya están las cuentas y membresías del administrador y de los ingenieros en Supabase, y cada ingeniero tiene sus invernaderos en «Accesos» (§4).
 - ~~Nombres de las variedades~~: las variedades pasan a la etapa 2.
 - ~~Lista de cultivos~~: los cultivos pasan a la etapa 2.
 - ~~Tipo de detalle de cada acción~~: confirmado (§8), con todos los campos opcionales.
@@ -503,7 +503,7 @@ Inventario por invernadero (hecho):
 6. ~~Modelo y API: `greenhouseId` en `StockMovement`, `ProductGreenhouse` con el mínimo, stock y alertas por invernadero, aplicaciones que descuentan del invernadero del lote, ingresos y ajustes con invernadero, y alta de producto sin conteo inicial. Con tests. La migración la ejecuta el usuario.~~ (hecho)
 7. ~~Formulario de ingenieros: el selector muestra el stock del invernadero del lote.~~ (hecho)
 8. ~~Pantallas de administración: lista, detalle, alta, ingreso y ajuste por invernadero.~~ (hecho)
-9. ~~Seed de producción del inventario inicial desde el CSV (ver "Puesta en marcha"). Se ejecuta al salir a producción, de una vez o por partes.~~ (hecho; falta ejecutarlo al salir a producción)
+9. ~~Seed de producción del inventario inicial desde el CSV (ver "Puesta en marcha"). Se ejecuta al salir a producción, de una vez o por partes.~~ (hecho; ya se ejecutó en producción)
 
 Composición y categorías por producto:
 
