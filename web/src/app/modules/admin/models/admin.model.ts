@@ -51,6 +51,7 @@ export const DETAIL_TYPE_LABELS: Record<DetailType, string> = {
   SPRAY: 'Fumigación: tipo y producto',
   PEST_CHECK: 'Revisión de plagas: resultado y químico',
   FERTILIZER_EVAL: 'Evaluación de fertilizante: resultado',
+  MIX_APPLICATION: 'Fertilización: preparado y litros',
 };
 
 /** Someone who signed in, or an email assigned before their first login (PLAN §4). */

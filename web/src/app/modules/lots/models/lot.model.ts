@@ -5,7 +5,8 @@ export type DetailType =
   | 'IRRIGATION_MIX'
   | 'SPRAY'
   | 'PEST_CHECK'
-  | 'FERTILIZER_EVAL';
+  | 'FERTILIZER_EVAL'
+  | 'MIX_APPLICATION';
 
 /** Volume: L, ML. Weight: KG, G, MG. Products are measured in L, KG or G. */
 export type DoseUnit = 'MG' | 'ML' | 'L' | 'KG' | 'G';

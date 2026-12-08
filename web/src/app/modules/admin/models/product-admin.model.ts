@@ -4,7 +4,7 @@ import type { ConcentrationUnit, ProductIngredient } from '../../lots/models/pro
 /** OUT: zero or negative stock. LOW: below the minimum. */
 export type StockStatus = 'OK' | 'LOW' | 'OUT';
 
-export type StockMovementType = 'INITIAL' | 'ENTRY' | 'APPLICATION' | 'ADJUSTMENT' | 'TRANSFER';
+export type StockMovementType = 'INITIAL' | 'ENTRY' | 'APPLICATION' | 'ADJUSTMENT' | 'TRANSFER' | 'MIX';
 
 export interface GreenhouseRef {
   id: string;
@@ -161,6 +161,7 @@ export const MOVEMENT_LABELS: Record<StockMovementType, string> = {
   APPLICATION: 'Aplicación',
   ADJUSTMENT: 'Ajuste',
   TRANSFER: 'Transferencia',
+  MIX: 'Preparado',
 };
 
 /** "S/ 30,00" */
