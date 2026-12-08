@@ -67,7 +67,11 @@ interface FormContext {
 /** A mix the log can take liters of, with what it has for this log. */
 interface MixOption {
   mix: Mix;
-  /** Left for this log: its own liters count when editing. */
+  /** The liters this log already takes from it (editing), else 0. */
+  own: number;
+  /** Left in it today, this log's liters already taken. */
+  left: number;
+  /** Most this log can take: `left` plus its own liters. */
   available: number;
 }
 
@@ -235,13 +239,27 @@ export class RegisterLogComponent {
     return (ctx?.mixes ?? []).flatMap((mix) => {
       if (mix.voided) return [];
       const mine = own?.id === mix.id ? own.liters : 0;
-      const available = (mix.discarded ? 0 : mix.remainingLiters) + mine;
-      return available > 0 ? [{ mix, available }] : [];
+      const left = mix.discarded ? 0 : mix.remainingLiters;
+      const available = left + mine;
+      return available > 0 ? [{ mix, own: mine, left, available }] : [];
     });
   });
   protected readonly selectedMix = computed(() =>
     this.mixOptions().find((option) => option.mix.id === this.mixId()),
   );
+  private readonly mixLiters = toSignal(this.form.controls.mixLiters.valueChanges, {
+    initialValue: null,
+  });
+  /**
+   * What the mix keeps once this log is saved with the liters typed; below 0
+   * when it falls short. `null` until a mix and some liters are chosen.
+   */
+  protected readonly mixAfterSave = computed(() => {
+    const option = this.selectedMix();
+    const liters = this.mixLiters();
+    if (!option || liters === null || liters <= 0) return null;
+    return option.available - liters;
+  });
   protected readonly mixLabel = (id: string) => {
     const option = this.mixOptions().find((o) => o.mix.id === id);
     return option ? mixName(option.mix) : '';

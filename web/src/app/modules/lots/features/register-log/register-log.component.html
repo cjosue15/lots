@@ -184,7 +184,7 @@
                             <span class="min-w-0">
                               <span class="block truncate">{{ mixName(option.mix) }}</span>
                               <span class="block truncate text-xs text-muted-foreground">
-                                Quedan {{ liters(option.available) }} de
+                                Quedan {{ liters(option.left) }} de
                                 {{ liters(option.mix.waterLiters) }}
                               </span>
                             </span>
@@ -194,8 +194,11 @@
                     </hlm-select>
                     @if (selectedMix(); as option) {
                       <p hlmFieldDescription>
-                        Quedan {{ liters(option.available) }} de
-                        {{ liters(option.mix.waterLiters) }}.
+                        Preparado de {{ liters(option.mix.waterLiters) }}
+                        @if (option.own) {
+                          · este registro usa {{ liters(option.own) }}
+                        }
+                        · quedan {{ liters(option.left) }}
                       </p>
                     }
                     <hlm-field-error validator="required">Elige el preparado.</hlm-field-error>
@@ -217,9 +220,17 @@
                       >Escribe los litros aplicados.</hlm-field-error
                     >
                     <hlm-field-error validator="min">Deben ser más de 0.</hlm-field-error>
-                    <hlm-field-error validator="max">
-                      Del preparado quedan {{ liters(selectedMix()?.available ?? 0) }}.
-                    </hlm-field-error>
+                    <!-- Live: what the mix keeps once saved, or how much it falls short. -->
+                    @let after = mixAfterSave();
+                    @if (after !== null && after >= 0) {
+                      <p hlmFieldDescription aria-live="polite">
+                        Después de guardar quedarán {{ liters(after) }} en el preparado.
+                      </p>
+                    } @else if (after !== null) {
+                      <p class="text-sm font-medium text-destructive" aria-live="polite">
+                        El preparado no alcanza: faltan {{ liters(-after) }}.
+                      </p>
+                    }
                   </hlm-field>
                 } @else {
                   <div class="rounded-lg border border-dashed p-4 text-sm">

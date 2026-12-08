@@ -73,8 +73,8 @@ import { LotsService } from '../services/lots.service';
             <p
               class="mt-3 rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground"
             >
-              No hay preparados con saldo. Usa «Nuevo preparado» para mezclar los productos de
-              «Fertilización».
+              No hay preparados con saldo. Usa «Nuevo preparado» para mezclar los fertilizantes y
+              aplicarlos con «Fertilización».
             </p>
           }
 
