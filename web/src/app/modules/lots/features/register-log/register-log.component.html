@@ -169,7 +169,79 @@
                 </hlm-field>
               }
 
-              @if (detailType() !== 'NONE') {
+              @if (detailType() === 'MIX_APPLICATION') {
+                <!-- «Fertilización» (PLAN §15): required, liters of one of the cycle's mixes. -->
+                @if (mixOptions().length) {
+                  <hlm-field>
+                    <label hlmFieldLabel for="log-mix">Preparado</label>
+                    <hlm-select formControlName="mixId" [itemToString]="mixLabel">
+                      <hlm-select-trigger buttonId="log-mix" class="w-full">
+                        <hlm-select-value placeholder="Elige el preparado" />
+                      </hlm-select-trigger>
+                      <hlm-select-content *hlmSelectPortal>
+                        @for (option of mixOptions(); track option.mix.id) {
+                          <hlm-select-item [value]="option.mix.id">
+                            <span class="min-w-0">
+                              <span class="block truncate">{{ mixName(option.mix) }}</span>
+                              <span class="block truncate text-xs text-muted-foreground">
+                                Quedan {{ liters(option.available) }} de
+                                {{ liters(option.mix.waterLiters) }}
+                              </span>
+                            </span>
+                          </hlm-select-item>
+                        }
+                      </hlm-select-content>
+                    </hlm-select>
+                    @if (selectedMix(); as option) {
+                      <p hlmFieldDescription>
+                        Quedan {{ liters(option.available) }} de
+                        {{ liters(option.mix.waterLiters) }}.
+                      </p>
+                    }
+                    <hlm-field-error validator="required">Elige el preparado.</hlm-field-error>
+                  </hlm-field>
+                  <hlm-field>
+                    <label hlmFieldLabel for="log-mix-liters">Litros aplicados</label>
+                    <input
+                      hlmInput
+                      id="log-mix-liters"
+                      type="number"
+                      inputmode="decimal"
+                      min="0"
+                      step="any"
+                      [max]="selectedMix()?.available ?? null"
+                      formControlName="mixLiters"
+                      placeholder="Por ejemplo, 200"
+                    />
+                    <hlm-field-error validator="required"
+                      >Escribe los litros aplicados.</hlm-field-error
+                    >
+                    <hlm-field-error validator="min">Deben ser más de 0.</hlm-field-error>
+                    <hlm-field-error validator="max">
+                      Del preparado quedan {{ liters(selectedMix()?.available ?? 0) }}.
+                    </hlm-field-error>
+                  </hlm-field>
+                } @else {
+                  <div class="rounded-lg border border-dashed p-4 text-sm">
+                    <p class="font-medium">No hay preparados con saldo en este ciclo.</p>
+                    <p class="mt-1 text-muted-foreground">
+                      Prepara la mezcla desde la vista del lote y vuelve a registrar.
+                    </p>
+                    <a
+                      hlmBtn
+                      variant="outline"
+                      size="sm"
+                      class="mt-3"
+                      [routerLink]="['/lots', data.lot.id, 'mixes', 'new']"
+                    >
+                      <ng-icon name="lucidePlus" size="16" aria-hidden="true" />
+                      Nuevo preparado
+                    </a>
+                  </div>
+                }
+              }
+
+              @if (detailType() !== 'NONE' && detailType() !== 'MIX_APPLICATION') {
                 <!-- Extra fields of the selected action (all optional) -->
                 <div
                   role="group"

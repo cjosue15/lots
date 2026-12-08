@@ -84,6 +84,8 @@ export interface ActionLog {
   details: Record<string, unknown> | null;
   /** APPLICATION, IRRIGATION_MIX and SPRAY logs only; empty otherwise. */
   products: ApplicationProduct[];
+  /** MIX_APPLICATION («Fertilización», PLAN §15): the mix, named by its date, and the liters applied. */
+  mix: { id: string; date: string; liters: number } | null;
   notes: string | null;
   /** 1 to 99 while unfinished; null = finished (PLAN §8, "Avance"). */
   progress: number | null;
@@ -125,7 +127,13 @@ export interface LotRef {
 }
 
 export type ChangedField =
-  'name' | 'phase' | 'date' | 'details' | 'products' | 'progress' | 'notes' | 'voided';
+  'name' | 'phase' | 'date' | 'details' | 'products' | 'mix' | 'progress' | 'notes' | 'voided';
+
+/** The mix of a «Fertilización» log as its history keeps it. */
+export interface MixSnapshot {
+  date: string;
+  liters: number;
+}
 
 /** What restoring a voided log would leave below zero (PLAN §9). */
 export interface RestorePreview {

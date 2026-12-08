@@ -66,4 +66,23 @@ describe('describeChange', () => {
     expect(line.after).toBe('Restaurado');
     expect(line.wasEmpty).toBe(false);
   });
+
+  it('shows a change of mix or liters', () => {
+    expect(
+      describeChange([
+        {
+          field: 'mix',
+          before: { date: '2026-12-03', liters: 300 },
+          after: { date: '2026-12-03', liters: 250 },
+        },
+      ]),
+    ).toEqual([
+      {
+        label: 'Preparado',
+        before: 'Preparado del 3 dic 2026: 300 L',
+        after: 'Preparado del 3 dic 2026: 250 L',
+        wasEmpty: false,
+      },
+    ]);
+  });
 });

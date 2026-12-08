@@ -1,7 +1,13 @@
 import { formatDateTime, formatDay } from '../../../shared/peru-date';
-import { DETAIL_LABELS, describeDetailValue, describeProduct } from './details';
+import { DETAIL_LABELS, describeDetailValue, describeMix, describeProduct } from './details';
 import { progressLabel } from './progress';
-import type { ApplicationProduct, ChangedField, FieldChange, VoidSnapshot } from './lot.model';
+import type {
+  ApplicationProduct,
+  ChangedField,
+  FieldChange,
+  MixSnapshot,
+  VoidSnapshot,
+} from './lot.model';
 
 export const FIELD_LABELS: Record<ChangedField, string> = {
   name: 'Acción',
@@ -9,6 +15,7 @@ export const FIELD_LABELS: Record<ChangedField, string> = {
   date: 'Fecha',
   details: 'Detalles',
   products: 'Productos',
+  mix: 'Preparado',
   progress: 'Avance',
   notes: 'Notas',
   voided: 'Estado',
@@ -21,6 +28,7 @@ export function describeChangeValue(field: ChangedField, value: unknown): string
     return field === 'phase' ? 'Sin fase' : 'Vacío';
   }
   if (field === 'date' && typeof value === 'string') return formatDay(value);
+  if (field === 'mix') return describeMix(value as MixSnapshot);
   return String(value);
 }
 

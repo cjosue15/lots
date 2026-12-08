@@ -52,3 +52,15 @@ describe('describeDetails', () => {
     expect(describeDetails({ result: 'CHANGE' })).toEqual(['Resultado: Hay que cambiarlo']);
   });
 });
+
+describe('describeLogDetails with a mix', () => {
+  it('names the mix by its date, with the liters applied', () => {
+    expect(
+      describeLogDetails({
+        products: [],
+        details: null,
+        mix: { id: 'm1', date: '2026-12-03', liters: 250.5 },
+      }),
+    ).toEqual(['Preparado del 3 dic 2026: 250.5 L']);
+  });
+});

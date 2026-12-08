@@ -27,6 +27,9 @@ export interface CreateActionLog {
   details?: Record<string, unknown>;
   /** APPLICATION actions only. */
   products?: ProductInput[];
+  /** MIX_APPLICATION only: the mix and the liters applied (PLAN §15). */
+  mixId?: string;
+  mixLiters?: number;
   /** 1 to 99 when unfinished; leave it out when finished (PLAN §8, "Avance"). */
   progress?: number;
   notes?: string;
@@ -51,6 +54,8 @@ export interface UpdateActionLog {
   details?: Record<string, unknown> | null;
   /** `[]` removes every product. */
   products?: ProductInput[];
+  mixId?: string;
+  mixLiters?: number;
   /** `null`: finished. */
   progress?: number | null;
   notes?: string | null;
