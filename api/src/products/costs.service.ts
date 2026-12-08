@@ -56,6 +56,7 @@ export interface CycleCostRow {
   };
   lot: { id: string; number: number; greenhouse: string };
   total: number;
+  /** Logs and mixes (PLAN §15) with some product cost: a mix counts once. */
   applications: number;
 }
 
@@ -68,6 +69,21 @@ export interface CostReport {
   /** Most expensive first; they overlap (see CategoryCost). */
   categories: CategoryCost[];
 }
+
+const cycleSelect = {
+  id: true,
+  number: true,
+  status: true,
+  startDate: true,
+  endDate: true,
+  lot: {
+    select: {
+      id: true,
+      number: true,
+      greenhouse: { select: { name: true } },
+    },
+  },
+} satisfies Prisma.CycleSelect;
 
 const applicationSelect = {
   productId: true,
@@ -93,28 +109,12 @@ const applicationSelect = {
   },
   actionLogProduct: {
     select: {
-      actionLog: {
-        select: {
-          id: true,
-          cycle: {
-            select: {
-              id: true,
-              number: true,
-              status: true,
-              startDate: true,
-              endDate: true,
-              lot: {
-                select: {
-                  id: true,
-                  number: true,
-                  greenhouse: { select: { name: true } },
-                },
-              },
-            },
-          },
-        },
-      },
+      actionLog: { select: { id: true, cycle: { select: cycleSelect } } },
     },
+  },
+  // A mix's kilos (PLAN §15): they cost the cycle on the mix's date.
+  mixProduct: {
+    select: { mix: { select: { id: true, cycle: { select: cycleSelect } } } },
   },
 } satisfies Prisma.StockMovementSelect;
 
@@ -122,10 +122,20 @@ type ApplicationRow = Prisma.StockMovementGetPayload<{
   select: typeof applicationSelect;
 }>;
 
+/** A movement that costs a cycle, with its price. */
+interface Priced {
+  row: ApplicationRow;
+  cost: number;
+  cycle: Prisma.CycleGetPayload<{ select: typeof cycleSelect }>;
+  /** The log or the mix it belongs to: each counts once as an application. */
+  sourceId: string;
+}
+
 /**
  * What applications cost (PLAN §14, "Costo"): quantity used × the product's
- * average price as of the application day. Calculated on demand, never stored.
- * Admin only.
+ * average price as of the application day. A mix (PLAN §15) costs its cycle
+ * whole on the day it is prepared, however its liters are applied later.
+ * Calculated on demand, never stored. Admin only.
  */
 @Injectable()
 export class CostsService {
@@ -137,7 +147,10 @@ export class CostsService {
     });
     if (!cycle) throw new NotFoundException('El ciclo no existe');
     const priced = await this.priceApplications({
-      actionLogProduct: { actionLog: { cycleId } },
+      OR: [
+        { actionLogProduct: { actionLog: { cycleId } } },
+        { mixProduct: { mix: { cycleId } } },
+      ],
     });
     const products = byProduct(priced);
     return { total: sum(products.map((p) => p.cost)), products };
@@ -153,9 +166,11 @@ export class CostsService {
     });
 
     const cycles = new Map<string, CycleCostRow & { logs: Set<string> }>();
-    for (const { row, cost } of priced) {
-      const log = row.actionLogProduct!.actionLog;
-      const { lot, ...cycle } = log.cycle;
+    for (const {
+      cost,
+      cycle: { lot, ...cycle },
+      sourceId,
+    } of priced) {
       const entry = cycles.get(cycle.id) ?? {
         cycle: {
           ...cycle,
@@ -172,7 +187,7 @@ export class CostsService {
         logs: new Set<string>(),
       };
       entry.total = round(entry.total + cost, 2);
-      entry.logs.add(log.id);
+      entry.logs.add(sourceId);
       entry.applications = entry.logs.size;
       cycles.set(cycle.id, entry);
     }
@@ -194,15 +209,24 @@ export class CostsService {
     };
   }
 
-  /** Application movements matching `where`, each with its cost. */
+  /** Application and mix movements matching `where`, each with its cost and cycle. */
   private async priceApplications(
     where: Prisma.StockMovementWhereInput,
-  ): Promise<{ row: ApplicationRow; cost: number }[]> {
+  ): Promise<Priced[]> {
     const rows = await this.prisma.stockMovement.findMany({
       where: {
-        ...where,
-        type: StockMovementType.APPLICATION,
-        actionLogProductId: { not: null },
+        AND: [
+          where,
+          {
+            OR: [
+              {
+                type: StockMovementType.APPLICATION,
+                actionLogProductId: { not: null },
+              },
+              { type: StockMovementType.MIX, mixProductId: { not: null } },
+            ],
+          },
+        ],
       },
       select: applicationSelect,
     });
@@ -228,22 +252,25 @@ export class CostsService {
       ]);
     }
 
-    return rows.map((row) => ({
-      row,
-      // Movements are negative. 0 only while the product has no entry at all.
-      cost:
-        applicationCost(
-          byId.get(row.productId) ?? [],
-          fromDbDate(row.date),
-          -row.quantity,
-        ) ?? 0,
-    }));
+    return rows.map((row) => {
+      const source = row.actionLogProduct?.actionLog ?? row.mixProduct!.mix;
+      return {
+        row,
+        // Movements are negative. 0 only while the product has no entry at all.
+        cost:
+          applicationCost(
+            byId.get(row.productId) ?? [],
+            fromDbDate(row.date),
+            -row.quantity,
+          ) ?? 0,
+        cycle: source.cycle,
+        sourceId: source.id,
+      };
+    });
   }
 }
 
-function byProduct(
-  priced: { row: ApplicationRow; cost: number }[],
-): ProductCost[] {
+function byProduct(priced: Priced[]): ProductCost[] {
   const products = new Map<string, ProductCost>();
   for (const { row, cost } of priced) {
     const product = products.get(row.productId) ?? {
@@ -267,9 +294,7 @@ function byProduct(
 }
 
 /** Each product counts whole in every one of its categories. */
-function byCategory(
-  priced: { row: ApplicationRow; cost: number }[],
-): CategoryCost[] {
+function byCategory(priced: Priced[]): CategoryCost[] {
   const categories = new Map<
     string,
     CategoryCost & { productIds: Set<string> }
