@@ -34,7 +34,7 @@ Que los ingenieros registren desde el celular **lo que se hizo hoy en cada lote*
 | Registro de las acciones del día | Productos e inventario (§14) |
 | Fase actual calculada automáticamente | Ficha de evaluación de plagas |
 | Campos extra en texto libre | Reportes y gráficos |
-| Edición solo de los registros propios, con auditoría | Fertilización con preparados por lote (§15) |
+| Edición solo de los registros propios, con auditoría | Fertilización con cilindros por invernadero (§15) |
 | Una plantilla única, editable por el administrador | Cultivos y variedades por ciclo (incluidos lotes con más de una variedad a la vez) |
 
 ## 4. Usuarios y permisos
@@ -513,43 +513,51 @@ Composición y categorías por producto:
 
 ### Mejoras para después
 
-## 15. Fertilización con preparados (pendiente, en preview)
+## 15. Fertilización con cilindros (pendiente, en preview)
 
-Por ahora solo está planeado. Es un tipo especial de fertilizante, distinto del que ya está en el catálogo, que se compra en sacos de kilos. Se prepara **una mezcla para un lote**, por ejemplo 20 kg de cada uno de 5 productos en 1000 L de agua. Luego se aplica por partes, el mismo día, diario o interdiario, hasta que se acaba.
+Es un tipo especial de fertilizante, distinto del que ya está en el catálogo, que se compra en sacos de kilos. Cada invernadero tiene **cilindros de 1000 L** conectados a inyectores: Bungalows 9, El Dorado 4 y Carmen Alto 4. En cada cilindro se mezclan fertilizantes distintos, y la mezcla cambia en cada llenado. Al regar se usan varios cilindros a la vez, y los inyectores regulan cuánto sale de cada uno. El preparado sirve para varios lotes: los ingenieros eligen cuáles en cada riego.
+
+El tiempo de riego no se mide. Por ahora tampoco se reparte cuánto recibió cada lote: una aplicación dice, por ejemplo, «se usaron 300 L entre los lotes 1, 2 y 4». Si esto funciona, después se mejora (ver «Para después»).
 
 ### Flujo
 
-1. **Productos:** se registran en el catálogo actual (§14), en KG, con la categoría que ya existe **«Fertilizante»**. No hace falta otro catálogo. Como esa categoría también tiene fertilizantes líquidos, el preparado solo ofrece los suyos medidos en peso (KG o G).
-2. **Preparado:** en la vista del lote, «Nuevo preparado» pide la fecha, los litros de agua y los productos de esa categoría con sus kilos. El preparado pertenece al **ciclo activo del lote** y no se reparte entre lotes.
-3. **Aplicación:** la acción general **«Fertilización»** (sin fase) pide elegir un preparado del lote que todavía tenga saldo, por ejemplo «Preparado del 3 dic · 20 kg × 5 productos · quedan 800 L de 1000 L», y los **litros aplicados** ese día.
-4. **Cierre:** el preparado se agota al llegar a 0 L. Si sobra y se bota, se marca «Descartar resto» y deja de aparecer en la lista.
+1. **Productos:** se registran en el catálogo actual (§14), en KG, con la categoría que ya existe **«Fertilizante»**, marcada para los preparados. Como esa categoría también tiene fertilizantes líquidos, el preparado solo ofrece los suyos medidos en peso (KG o G).
+2. **Cilindros:** una pantalla por invernadero muestra sus cilindros, cada uno con su preparado y lo que queda, por ejemplo «Cilindro 3 · Nitrato de calcio 20 kg + Sulfato de magnesio 10 kg · quedan 600 L», o «Vacío». Se llega desde la lista de lotes y desde la vista de cada lote del invernadero.
+3. **Preparado:** en un cilindro vacío, «Llenar» pide la fecha, los litros de agua (1000 L por defecto) y los productos con sus kilos. Un cilindro con saldo no se vuelve a llenar hasta que se gaste o se descarte su resto.
+4. **Aplicación:** «Fertilización» se registra desde la pantalla de cilindros. Pide la fecha, **los lotes regados**, marcados a mano entre los del invernadero que tienen ciclo activo, y por cada cilindro usado **el nivel que marca la varilla** después de regar. El sistema calcula los litros usados de cada cilindro (saldo menos nivel). Cada lote marcado recibe un registro de la acción «Fertilización» en su línea de tiempo, por ejemplo «Fertilización · 300 L entre los lotes 1, 2 y 4 · Cil. 1: 200 L, Cil. 3: 100 L», unido a la aplicación.
+5. **Cierre:** el cilindro queda vacío al llegar a 0 L. Si sobra y se bota, o la varilla marca casi nada, «Descartar resto» lo deja vacío.
 
 ### Reglas
 
-- **Stock:** los kilos se descuentan del invernadero del lote **al preparar**, porque ese día salen del almacén. Las aplicaciones solo descuentan litros del preparado.
-- **Saldo:** nunca se guarda. Se calcula como los litros preparados menos los aplicados (de registros no anulados) y los descartados. No se puede aplicar más de lo que queda, tampoco al editar.
-- **Correcciones:** anular o editar una aplicación devuelve o cambia sus litros. Un preparado solo se edita o se anula si no tiene aplicaciones vigentes; al anularlo, sus kilos vuelven al stock.
-- **Costo:** como el preparado es de un solo lote, todo su costo va al ciclo el día en que se prepara, con el precio promedio de cada producto a esa fecha (§14, «Costo»). No se reparte por litros.
-- **Preview:** la acción «Fertilización» se crea desactivada en Plantilla. Mientras siga así, tampoco aparece la sección de preparados del lote. Se activa cuando esté lista para producción.
+- **Stock:** los kilos se descuentan del invernadero **al llenar**, porque ese día salen del almacén. Las aplicaciones solo descuentan litros del cilindro.
+- **Saldo:** nunca se guarda. Se calcula como los litros preparados menos los aplicados (de aplicaciones no anuladas) y los descartados. El nivel que se escribe no puede ser mayor que el saldo, y el saldo no puede quedar negativo, tampoco al editar.
+- **Correcciones:** la aplicación se edita y se anula entera, desde la pantalla de cilindros o desde el registro de cualquiera de sus lotes; anularla devuelve sus litros y anula los registros de todos sus lotes. Un preparado solo se edita o se anula si no tiene aplicaciones vigentes ni se descartó su resto; al anularlo, sus kilos vuelven al stock. Editar, anular y descartar lo hace quien lo registró o el admin.
+- **Costo:** como no se sabe cuánto recibió cada lote, el costo de los cilindros **no va a los lotes ni a sus ciclos**. En «Costos» aparece aparte, como «Fertilización por cilindros» de cada invernadero, el día en que se llena, con el precio promedio de cada producto a esa fecha (§14, «Costo»). Lo descartado ya está incluido, porque se cuenta al llenar.
+- **Preview:** la acción «Fertilización» se crea desactivada en Plantilla. Mientras siga así, tampoco aparece la pantalla de cilindros. Se activa cuando esté lista para producción.
 
 ### Cambios técnicos previstos
 
-- `Mix` (preparado: ciclo, fecha, litros de agua, quién lo creó, descarte y anulación) y `MixProduct` (producto y kilos, con su `StockMovement`).
-- Un tipo de detalle nuevo para la acción (`MIX_APPLICATION`), con el preparado y los litros aplicados del registro en `ActionLog.mixId` y `ActionLog.mixLiters`.
-- Un tipo de movimiento de stock `MIX` ligado al producto del preparado.
-- Una marca en `ProductCategory` para la categoría de los preparados, así el filtro no depende de su nombre.
-- `CostsService` también suma los movimientos de los preparados; hoy solo cuenta los ligados a un `ActionLogProduct`.
+- `Greenhouse.cylinders`: cuántos cilindros tiene. La migración pone 9, 4 y 4.
+- `Mix` (preparado: invernadero, número de cilindro, fecha, litros de agua, quién lo llenó, descarte y anulación) y `MixProduct` (producto y kilos, con su `StockMovement` de tipo `MIX`).
+- `MixApplication` (invernadero, fecha, quién la registró, notas y anulación), `MixApplicationCylinder` (preparado y litros usados) y `ActionLog.mixApplicationId` para los registros de sus lotes, con el tipo de detalle `MIX_APPLICATION`.
+- `CostsService` suma los movimientos `MIX` al invernadero, sin lote ni ciclo.
 - Vista 3D: definir qué animación usa la acción.
 
 ### Orden de construcción
 
 Se trabaja en la rama `feat/fertilization-x` y se junta con `main` cuando el piloto en preview salga bien. Cada fase se tacha al terminarla.
 
-1. ~~**Modelo y migración:** `Mix` y `MixProduct` (kilos por producto), el tipo de detalle `MIX_APPLICATION`, `MIX` en `StockMovementType` (ligado a su `MixProduct`) y la marca `forMixes` en `ProductCategory`. El preparado y los litros de cada aplicación van en columnas de `ActionLog` (`mixId`, `mixLiters`), no en `detalles`, para que el saldo y la regla «sin aplicaciones vigentes» usen la relación. El seed de la plantilla marca la categoría «Fertilizante» y agrega la acción general «Fertilización» desactivada. La migración la ejecuta el usuario.~~ (hecho)
-2. ~~**API de preparados:** crear (descuenta los kilos del invernadero del lote con movimientos `MIX`), listar los del ciclo con su saldo calculado, editar y anular solo sin aplicaciones vigentes (al anular, los kilos vuelven al stock) y «Descartar resto». Valida que los productos sean de la categoría marcada, medidos en peso, y que el lote tenga ciclo activo. Con tests.~~ (hecho) Rutas: `GET/POST cycles/:cycleId/mixes` (la lista dice si la acción está activa), `GET lots/:lotId/mix-products`, `PATCH mixes/:id`, `POST mixes/:id/discard` y `POST mixes/:id/void`. Crear pide la acción activa; editar, anular y descartar lo hace el ingeniero que lo preparó o el admin.
-3. ~~**API de la aplicación:** validar el detalle nuevo (preparado del mismo ciclo, sin descartar, y litros > 0) y que los litros no pasen el saldo al registrar y al editar. Anular devuelve los litros. La sección y la acción no se usan mientras la acción esté desactivada. Con tests.~~ (hecho) El registro manda `mixId` y `mixLiters`, y la respuesta trae `mix` (id, fecha y litros). Al guardar, el preparado queda bloqueado hasta terminar (`FOR UPDATE`), así dos registros a la vez no toman los mismos litros. La aplicación no puede tener fecha anterior al preparado. Al editar, el saldo no cuenta los litros del propio registro, y bajar o mantener los litros siempre se puede, aunque ya se haya descartado el resto. Restaurar un registro anulado vuelve a revisar el saldo. El historial de cambios guarda el preparado (por su fecha) y los litros.
-4. ~~**Costos:** `CostsService` suma los movimientos `MIX` al ciclo en la fecha del preparado, con el precio promedio de cada producto a esa fecha, en todas las tablas de «Costos» y en el detalle del ciclo. Con tests.~~ (hecho) En la tabla por lote y ciclo, un preparado cuenta como una aplicación más, aunque se aplique en varios días. Un preparado anulado ya no cuesta, porque sus movimientos se borran.
-5. ~~**Vista del lote (web):** sección «Preparados» con «Nuevo preparado» (fecha, litros de agua y productos de la categoría con sus kilos y el stock del invernadero), la lista con su saldo y las acciones editar, anular y «Descartar resto». Oculta mientras la acción esté desactivada.~~ (hecho) La sección va entre el ciclo activo y sus registros. Muestra los preparados con saldo, y los aplicados completos, descartados o anulados quedan plegados en «Anteriores». «Nuevo preparado» y «Editar» abren su propia pantalla (`/lots/:id/mixes/new` y `/mixes/:mixId/edit`); para editar, la API suma `GET mixes/:id`. Si los kilos pasan el stock del invernadero, el formulario lo avisa pero deja guardar, igual que en las aplicaciones.
-6. ~~**Formulario y línea de tiempo (web):** «Fertilización» pide el preparado y los litros aplicados, mostrando lo que queda. La línea de tiempo, el detalle del registro y el historial de cambios muestran el preparado y los litros.~~ (hecho) El preparado y los litros son obligatorios y no van en «Detalles (opcional)». La lista ofrece los preparados del ciclo con saldo; al editar también el del propio registro, con sus litros devueltos. Si no hay ninguno, el formulario lleva a «Nuevo preparado». Los litros no pueden pasar lo que queda.
-7. **Administración y vista 3D:** el kárdex muestra los movimientos `MIX` con su lote y preparado. Definir y hacer la animación de la acción en la vista 3D.
-8. **Piloto en preview:** activar la acción en Plantilla, probar el flujo completo con un lote (preparar, aplicar por partes, editar, anular y descartar) y revisar stock y costos. Si todo está bien, juntar con `main`.
+Antes se construyó un preparado por lote (fases de la primera versión, ya hechas en la rama). Como la rama no está en `main`, el modelo se rehace sin migrar datos: se reusan `MixProduct`, los movimientos `MIX`, la marca `forMixes`, el saldo calculado, «Descartar resto», la anulación, el bloqueo `FOR UPDATE` y el formulario de productos.
+
+1. **Modelo y migración:** `Greenhouse.cylinders`; `Mix` pasa de `cycleId` a `greenhouseId` + `cylinder`; `MixApplication` y `MixApplicationCylinder`; `ActionLog.mixApplicationId` en lugar de `mixId` y `mixLiters`. La migración rehace las tablas de la primera versión y la ejecuta el usuario.
+2. **API de cilindros y preparados:** listar los cilindros del invernadero con su preparado y saldo, llenar (un cilindro con saldo no se llena), editar, anular y descartar. Con tests.
+3. **API de aplicaciones:** registrar (lotes con ciclo activo del invernadero, niveles por cilindro, saldo con `FOR UPDATE`, un registro por lote), editar, anular y restaurar la aplicación entera. Historial de cambios en los registros de sus lotes. Con tests.
+4. **Costos:** los movimientos `MIX` van al invernadero, sin lote ni ciclo, aparte en las tablas de «Costos». Con tests.
+5. **Pantalla de cilindros (web):** tarjetas por cilindro, «Llenar», editar, anular y «Descartar resto»; accesos desde la lista de lotes y la vista del lote. La sección «Preparados» de la vista del lote se quita.
+6. **Formulario de aplicación y línea de tiempo (web):** fecha, lotes marcados y nivel por cilindro, con los litros que salen y lo que queda. La línea de tiempo, el detalle del registro y el historial muestran la aplicación con sus lotes y cilindros. «Fertilización» deja de aparecer en el formulario de registro del lote.
+7. **Administración y vista 3D:** el kárdex muestra los movimientos `MIX` con su cilindro. Definir y hacer la animación de la acción en la vista 3D.
+8. **Piloto en preview:** activar la acción en Plantilla, probar el flujo completo en un invernadero (llenar, aplicar a varios lotes por partes, editar, anular y descartar) y revisar stock y costos. Si todo está bien, juntar con `main`.
+
+### Para después
+
+- Repartir los litros y el costo entre los lotes de cada aplicación, por ejemplo por área del lote, con un ajuste a mano cuando un lote recibió más tiempo. Así cada ciclo tendría su costo de fertilización.
