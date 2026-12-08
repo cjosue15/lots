@@ -34,7 +34,7 @@ Que los ingenieros registren desde el celular **lo que se hizo hoy en cada lote*
 | Registro de las acciones del día | Productos e inventario (§14) |
 | Fase actual calculada automáticamente | Ficha de evaluación de plagas |
 | Campos extra en texto libre | Reportes y gráficos |
-| Edición solo de los registros propios, con auditoría | Fertilización X con preparados por lote (§15) |
+| Edición solo de los registros propios, con auditoría | Fertilización con preparados por lote (§15) |
 | Una plantilla única, editable por el administrador | Cultivos y variedades por ciclo (incluidos lotes con más de una variedad a la vez) |
 
 ## 4. Usuarios y permisos
@@ -513,15 +513,15 @@ Composición y categorías por producto:
 
 ### Mejoras para después
 
-## 15. Fertilización X con preparados (pendiente, en preview)
+## 15. Fertilización con preparados (pendiente, en preview)
 
 Por ahora solo está planeado. Es un tipo especial de fertilizante, distinto del que ya está en el catálogo, que se compra en sacos de kilos. Se prepara **una mezcla para un lote**, por ejemplo 20 kg de cada uno de 5 productos en 1000 L de agua. Luego se aplica por partes, el mismo día, diario o interdiario, hasta que se acaba.
 
 ### Flujo
 
-1. **Productos:** se registran en el catálogo actual (§14), en KG, con una categoría nueva **«Fertilizante X»**. No hace falta otro catálogo.
+1. **Productos:** se registran en el catálogo actual (§14), en KG, con la categoría que ya existe **«Fertilizante»**. No hace falta otro catálogo. Como esa categoría también tiene fertilizantes líquidos, el preparado solo ofrece los suyos medidos en peso (KG o G).
 2. **Preparado:** en la vista del lote, «Nuevo preparado» pide la fecha, los litros de agua y los productos de esa categoría con sus kilos. El preparado pertenece al **ciclo activo del lote** y no se reparte entre lotes.
-3. **Aplicación:** la acción general **«Fertilización X»** (sin fase) pide elegir un preparado del lote que todavía tenga saldo, por ejemplo «Preparado del 3 dic · 20 kg × 5 productos · quedan 800 L de 1000 L», y los **litros aplicados** ese día.
+3. **Aplicación:** la acción general **«Fertilización»** (sin fase) pide elegir un preparado del lote que todavía tenga saldo, por ejemplo «Preparado del 3 dic · 20 kg × 5 productos · quedan 800 L de 1000 L», y los **litros aplicados** ese día.
 4. **Cierre:** el preparado se agota al llegar a 0 L. Si sobra y se bota, se marca «Descartar resto» y deja de aparecer en la lista.
 
 ### Reglas
@@ -530,12 +530,12 @@ Por ahora solo está planeado. Es un tipo especial de fertilizante, distinto del
 - **Saldo:** nunca se guarda. Se calcula como los litros preparados menos los aplicados (de registros no anulados) y los descartados. No se puede aplicar más de lo que queda, tampoco al editar.
 - **Correcciones:** anular o editar una aplicación devuelve o cambia sus litros. Un preparado solo se edita o se anula si no tiene aplicaciones vigentes; al anularlo, sus kilos vuelven al stock.
 - **Costo:** como el preparado es de un solo lote, todo su costo va al ciclo el día en que se prepara, con el precio promedio de cada producto a esa fecha (§14, «Costo»). No se reparte por litros.
-- **Preview:** la acción «Fertilización X» se crea desactivada en Plantilla. Mientras siga así, tampoco aparece la sección de preparados del lote. Se activa cuando esté lista para producción.
+- **Preview:** la acción «Fertilización» se crea desactivada en Plantilla. Mientras siga así, tampoco aparece la sección de preparados del lote. Se activa cuando esté lista para producción.
 
 ### Cambios técnicos previstos
 
 - `Mix` (preparado: ciclo, fecha, litros de agua, quién lo creó, descarte y anulación) y `MixProduct` (producto y kilos, con su `StockMovement`).
-- Un tipo de detalle nuevo para la acción, con el preparado y los litros aplicados del registro.
+- Un tipo de detalle nuevo para la acción (`MIX_APPLICATION`), con el preparado y los litros aplicados del registro en `ActionLog.mixId` y `ActionLog.mixLiters`.
 - Un tipo de movimiento de stock `MIX` ligado al producto del preparado.
 - Una marca en `ProductCategory` para la categoría de los preparados, así el filtro no depende de su nombre.
 - `CostsService` también suma los movimientos de los preparados; hoy solo cuenta los ligados a un `ActionLogProduct`.
@@ -545,11 +545,11 @@ Por ahora solo está planeado. Es un tipo especial de fertilizante, distinto del
 
 Se trabaja en la rama `feat/fertilization-x` y se junta con `main` cuando el piloto en preview salga bien. Cada fase se tacha al terminarla.
 
-1. **Modelo y migración:** `Mix` y `MixProduct`, el tipo de detalle nuevo en `DetailType`, `MIX` en `StockMovementType` (ligado a su `MixProduct`) y la marca en `ProductCategory`. El seed de la plantilla agrega la categoría «Fertilizante X» con su marca y la acción general «Fertilización X» desactivada. La migración la ejecuta el usuario.
-2. **API de preparados:** crear (descuenta los kilos del invernadero del lote con movimientos `MIX`), listar los del ciclo con su saldo calculado, editar y anular solo sin aplicaciones vigentes (al anular, los kilos vuelven al stock) y «Descartar resto». Valida que los productos sean de la categoría marcada y que el lote tenga ciclo activo. Con tests.
+1. ~~**Modelo y migración:** `Mix` y `MixProduct` (kilos por producto), el tipo de detalle `MIX_APPLICATION`, `MIX` en `StockMovementType` (ligado a su `MixProduct`) y la marca `forMixes` en `ProductCategory`. El preparado y los litros de cada aplicación van en columnas de `ActionLog` (`mixId`, `mixLiters`), no en `detalles`, para que el saldo y la regla «sin aplicaciones vigentes» usen la relación. El seed de la plantilla marca la categoría «Fertilizante» y agrega la acción general «Fertilización» desactivada. La migración la ejecuta el usuario.~~ (hecho)
+2. **API de preparados:** crear (descuenta los kilos del invernadero del lote con movimientos `MIX`), listar los del ciclo con su saldo calculado, editar y anular solo sin aplicaciones vigentes (al anular, los kilos vuelven al stock) y «Descartar resto». Valida que los productos sean de la categoría marcada, medidos en peso, y que el lote tenga ciclo activo. Con tests.
 3. **API de la aplicación:** validar el detalle nuevo (preparado del mismo ciclo, sin descartar, y litros > 0) y que los litros no pasen el saldo al registrar y al editar. Anular devuelve los litros. La sección y la acción no se usan mientras la acción esté desactivada. Con tests.
 4. **Costos:** `CostsService` suma los movimientos `MIX` al ciclo en la fecha del preparado, con el precio promedio de cada producto a esa fecha, en todas las tablas de «Costos» y en el detalle del ciclo. Con tests.
 5. **Vista del lote (web):** sección «Preparados» con «Nuevo preparado» (fecha, litros de agua y productos de la categoría con sus kilos y el stock del invernadero), la lista con su saldo y las acciones editar, anular y «Descartar resto». Oculta mientras la acción esté desactivada.
-6. **Formulario y línea de tiempo (web):** «Fertilización X» pide el preparado y los litros aplicados, mostrando lo que queda. La línea de tiempo, el detalle del registro y el historial de cambios muestran el preparado y los litros.
+6. **Formulario y línea de tiempo (web):** «Fertilización» pide el preparado y los litros aplicados, mostrando lo que queda. La línea de tiempo, el detalle del registro y el historial de cambios muestran el preparado y los litros.
 7. **Administración y vista 3D:** el kárdex muestra los movimientos `MIX` con su lote y preparado. Definir y hacer la animación de la acción en la vista 3D.
 8. **Piloto en preview:** activar la acción en Plantilla, probar el flujo completo con un lote (preparar, aplicar por partes, editar, anular y descartar) y revisar stock y costos. Si todo está bien, juntar con `main`.
