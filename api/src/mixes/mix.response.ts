@@ -6,10 +6,16 @@ import { round } from '../products/units.js';
 
 type Person = { id: string; displayName: string };
 
+/** Uses of a mix that count: those of applications in force. */
+export const usesInForce = {
+  application: { voidedAt: null },
+} satisfies Prisma.MixApplicationCylinderWhereInput;
+
 /** Prisma `select` shared by every query that returns mixes. */
 export const mixSelect = {
   id: true,
-  cycleId: true,
+  greenhouseId: true,
+  cylinder: true,
   date: true,
   waterLiters: true,
   notes: true,
@@ -29,15 +35,17 @@ export const mixSelect = {
       product: { select: { name: true, unit: true } },
     },
   },
-  // Its applications in force: the balance and the "no applications" rule use them.
-  actionLogs: { where: { voidedAt: null }, select: { mixLiters: true } },
+  // The balance and the "no applications" rule use them.
+  uses: { where: usesInForce, select: { liters: true } },
 } satisfies Prisma.MixSelect;
 
 export type MixRow = Prisma.MixGetPayload<{ select: typeof mixSelect }>;
 
+/** One filling of a greenhouse cylinder (PLAN §15). */
 export interface MixResponse {
   id: string;
-  cycleId: string;
+  greenhouseId: string;
+  cylinder: number;
   date: string;
   waterLiters: number;
   products: {
@@ -48,9 +56,9 @@ export interface MixResponse {
   }[];
   notes: string | null;
   user: Person;
-  /** Liters of its applications in force. */
+  /** Liters taken by its applications in force. */
   appliedLiters: number;
-  /** What can still be applied: 0 once used up, discarded or voided. */
+  /** What can still be used: 0 once used up, discarded or voided. */
   remainingLiters: number;
   /** Applications in force; while there are any it can't be edited or voided. */
   applications: number;
@@ -59,21 +67,19 @@ export interface MixResponse {
   voided: { at: Date; reason: string; user: Person | null } | null;
   /** Its author or an admin, while it has no applications in force and is neither voided nor discarded. */
   canEdit: boolean;
-  /** Its author or an admin, while something is left and it is not voided. */
+  /** Its author or an admin, while something is left. */
   canDiscard: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
 
-/** Liters applied and left (PLAN §15, «Saldo»): never stored, always worked out. */
+/** Liters used and left (PLAN §15, «Saldo»): never stored, always worked out. */
 export function mixBalance(
   waterLiters: number,
-  applied: (number | null)[],
+  used: number[],
   closed: boolean,
 ): { appliedLiters: number; remainingLiters: number } {
-  const appliedLiters = round(
-    applied.reduce<number>((sum, liters) => sum + (liters ?? 0), 0),
-  );
+  const appliedLiters = round(used.reduce((sum, liters) => sum + liters, 0));
   const remainingLiters = closed
     ? 0
     : Math.max(0, round(waterLiters - appliedLiters));
@@ -83,13 +89,14 @@ export function mixBalance(
 export function toMixResponse(row: MixRow, viewer: AuthUser): MixResponse {
   const { appliedLiters, remainingLiters } = mixBalance(
     row.waterLiters,
-    row.actionLogs.map((log) => log.mixLiters),
+    row.uses.map((use) => use.liters),
     !!row.discardedAt || !!row.voidedAt,
   );
-  const applications = row.actionLogs.length;
+  const applications = row.uses.length;
   return {
     id: row.id,
-    cycleId: row.cycleId,
+    greenhouseId: row.greenhouseId,
+    cylinder: row.cylinder,
     date: fromDbDate(row.date),
     waterLiters: row.waterLiters,
     products: row.products.map((p) => ({

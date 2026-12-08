@@ -20,7 +20,8 @@ const admin = { id: 'a1', role: 'admin', greenhouseIds: null } as AuthUser;
 
 const mixRow = (over: Record<string, unknown> = {}) => ({
   id: 'm1',
-  cycleId: 'c1',
+  greenhouseId: 'g1',
+  cylinder: 3,
   date: new Date('2026-12-03T00:00:00Z'),
   waterLiters: 1000,
   notes: null,
@@ -39,36 +40,28 @@ const mixRow = (over: Record<string, unknown> = {}) => ({
       product: { name: 'Nitrato', unit: 'KG' },
     },
   ],
-  actionLogs: [],
+  uses: [],
   ...over,
 });
 
-const activeCycle = {
-  id: 'c1',
-  status: 'ACTIVE',
-  startDate: new Date('2026-11-01T00:00:00Z'),
-  lot: { active: true, greenhouseId: 'g1' },
-};
+const greenhouse = { id: 'g1', name: 'Bungalows', cylinders: 9 };
 
 const changeableMix = (over: Record<string, unknown> = {}) => ({
+  greenhouseId: 'g1',
   userId: 'u1',
   date: new Date('2026-12-03T00:00:00Z'),
   voidedAt: null,
   discardedAt: null,
   products: [{ productId: 'p1', kilos: 20 }],
-  cycle: {
-    startDate: new Date('2026-11-01T00:00:00Z'),
-    endDate: null,
-    lot: { greenhouseId: 'g1' },
-  },
-  _count: { actionLogs: 0 },
+  _count: { uses: 0 },
   ...over,
 });
 
 function setup() {
   const prisma = {
-    cycle: { findUnique: vi.fn().mockResolvedValue(activeCycle) },
+    greenhouse: { findUnique: vi.fn().mockResolvedValue(greenhouse) },
     action: { findFirst: vi.fn().mockResolvedValue({ id: 'fert' }) },
+    lot: { findMany: vi.fn().mockResolvedValue([]) },
     product: {
       findMany: vi.fn().mockResolvedValue([
         {
@@ -82,13 +75,20 @@ function setup() {
     productCategory: { findMany: vi.fn() },
     mix: {
       findUnique: vi.fn(),
+      findFirst: vi.fn().mockResolvedValue(null),
       findMany: vi.fn().mockResolvedValue([]),
       create: vi.fn((args: { data: unknown }) => ({ ...mixRow(), args })),
       update: vi.fn((args: unknown) => args),
     },
     stockMovement: { deleteMany: vi.fn((args: unknown) => args) },
+    $queryRaw: vi.fn(),
     $transaction: vi.fn(),
   };
+  prisma.$transaction.mockImplementation((arg: unknown) =>
+    typeof arg === 'function'
+      ? (arg as (tx: unknown) => unknown)(prisma)
+      : Promise.all(arg as unknown[]),
+  );
   const products = {
     applicationRows: vi.fn().mockResolvedValue([
       {
@@ -100,7 +100,7 @@ function setup() {
         movement: { quantity: -20 },
       },
     ]),
-    catalog: vi.fn(),
+    greenhouseCatalog: vi.fn(),
   };
   const service = new MixesService(
     prisma as unknown as PrismaService,
@@ -110,6 +110,7 @@ function setup() {
 }
 
 const body = {
+  cylinder: 3,
   date: '2026-12-03',
   waterLiters: 1000,
   products: [{ productId: 'p1', kilos: 20 }],
@@ -117,7 +118,7 @@ const body = {
 
 describe('mixBalance', () => {
   it('takes the liters of its applications from the water', () => {
-    expect(mixBalance(1000, [150, 50.5, null], false)).toEqual({
+    expect(mixBalance(1000, [150, 50.5], false)).toEqual({
       appliedLiters: 200.5,
       remainingLiters: 799.5,
     });
@@ -130,10 +131,10 @@ describe('mixBalance', () => {
 });
 
 describe('MixesService.create', () => {
-  it('takes the kilos from the lot greenhouse with MIX movements on its date', async () => {
+  it('takes the kilos from the greenhouse with MIX movements on its date', async () => {
     const { prisma, products, service } = setup();
 
-    await service.create('c1', body, engineer);
+    await service.create('g1', body, engineer);
 
     expect(products.applicationRows).toHaveBeenCalledWith(
       [{ productId: 'p1', dose: 20, doseUnit: 'KG', method: null }],
@@ -147,7 +148,11 @@ describe('MixesService.create', () => {
         products: { create: Record<string, unknown>[] };
       };
     };
-    expect(data.waterLiters).toBe(1000);
+    expect(data).toMatchObject({
+      greenhouseId: 'g1',
+      cylinder: 3,
+      waterLiters: 1000,
+    });
     expect(data.products.create[0]).toMatchObject({
       order: 0,
       kilos: 20,
@@ -164,27 +169,22 @@ describe('MixesService.create', () => {
   it('refuses while «Fertilización» is off in Plantilla', async () => {
     const { prisma, service } = setup();
     prisma.action.findFirst.mockResolvedValue(null);
-    await expect(service.create('c1', body, engineer)).rejects.toThrow(
+    await expect(service.create('g1', body, engineer)).rejects.toThrow(
       ConflictException,
     );
   });
 
-  it('refuses a closed cycle and a future date', async () => {
-    const closed = setup();
-    closed.prisma.cycle.findUnique.mockResolvedValue({
-      ...activeCycle,
-      status: 'CLOSED',
-    });
-    await expect(closed.service.create('c1', body, engineer)).rejects.toThrow(
-      ConflictException,
-    );
+  it('refuses a cylinder the greenhouse does not have, and a future date', async () => {
+    await expect(
+      setup().service.create('g1', { ...body, cylinder: 10 }, engineer),
+    ).rejects.toThrow('Bungalows tiene 9 cilindros');
 
     const future = new Date(Date.now() + 3 * 86_400_000)
       .toISOString()
       .slice(0, 10);
     expect(future > todayInPeru()).toBe(true);
     await expect(
-      setup().service.create('c1', { ...body, date: future }, engineer),
+      setup().service.create('g1', { ...body, date: future }, engineer),
     ).rejects.toThrow(BadRequestException);
   });
 
@@ -193,7 +193,7 @@ describe('MixesService.create', () => {
     other.prisma.product.findMany.mockResolvedValue([
       { id: 'p1', name: 'Bayfolan', unit: 'KG', categories: [] },
     ]);
-    await expect(other.service.create('c1', body, engineer)).rejects.toThrow(
+    await expect(other.service.create('g1', body, engineer)).rejects.toThrow(
       'Bayfolan no es de la categoría de los preparados',
     );
 
@@ -206,16 +206,76 @@ describe('MixesService.create', () => {
         categories: [{ categoryId: 'cat' }],
       },
     ]);
-    await expect(liquid.service.create('c1', body, engineer)).rejects.toThrow(
+    await expect(liquid.service.create('g1', body, engineer)).rejects.toThrow(
       'SunOff no se mide en peso',
     );
   });
 
-  it('refuses a lot of a greenhouse the engineer does not see', async () => {
+  it('refuses a greenhouse the engineer does not see', async () => {
     const { service } = setup();
     await expect(
-      service.create('c1', body, { ...engineer, greenhouseIds: ['g2'] }),
+      service.create('g1', body, { ...engineer, greenhouseIds: ['g2'] }),
     ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('refuses a cylinder with mix left, and a date before its last filling', async () => {
+    const full = setup();
+    full.prisma.mix.findFirst.mockResolvedValue(
+      mixRow({ uses: [{ liters: 400 }] }),
+    );
+    await expect(full.service.create('g1', body, engineer)).rejects.toThrow(
+      'Al cilindro 3 todavía le queda mezcla',
+    );
+    expect(full.prisma.mix.create).not.toHaveBeenCalled();
+
+    const earlier = setup();
+    earlier.prisma.mix.findFirst.mockResolvedValue(
+      mixRow({
+        date: new Date('2026-12-05T00:00:00Z'),
+        discardedAt: new Date(),
+      }),
+    );
+    await expect(earlier.service.create('g1', body, engineer)).rejects.toThrow(
+      'el nuevo llenado no puede ser anterior',
+    );
+  });
+
+  it('fills a cylinder again once its last filling is used up or discarded', async () => {
+    const { prisma, service } = setup();
+    prisma.mix.findFirst.mockResolvedValue(
+      mixRow({
+        date: new Date('2026-12-01T00:00:00Z'),
+        uses: [{ liters: 1000 }],
+      }),
+    );
+    await service.create('g1', body, engineer);
+    expect(prisma.$queryRaw).toHaveBeenCalled();
+    expect(prisma.mix.create).toHaveBeenCalled();
+  });
+});
+
+describe('MixesService.cylinders', () => {
+  it('shows each cylinder with its current filling, and the rest as previous', async () => {
+    const { prisma, service } = setup();
+    prisma.greenhouse.findUnique.mockResolvedValue({
+      ...greenhouse,
+      cylinders: 3,
+    });
+    prisma.mix.findMany.mockResolvedValue([
+      mixRow({ id: 'new', cylinder: 1, uses: [{ liters: 400 }] }),
+      mixRow({ id: 'old', cylinder: 1, uses: [{ liters: 1000 }] }),
+      mixRow({ id: 'used', cylinder: 2, uses: [{ liters: 1000 }] }),
+    ]);
+
+    const result = await service.cylinders('g1', engineer);
+
+    expect(result.cylinders.map((c) => [c.number, c.mix?.id ?? null])).toEqual([
+      [1, 'new'],
+      [2, null],
+      [3, null],
+    ]);
+    expect(result.cylinders[0].mix?.remainingLiters).toBe(600);
+    expect(result.previous.map((m) => m.id)).toEqual(['old', 'used']);
   });
 });
 
@@ -223,7 +283,7 @@ describe('MixesService.update', () => {
   it('refuses a mix with applications in force', async () => {
     const { prisma, service } = setup();
     prisma.mix.findUnique.mockResolvedValue(
-      changeableMix({ _count: { actionLogs: 1 } }),
+      changeableMix({ _count: { uses: 1 } }),
     );
     await expect(
       service.update('m1', { waterLiters: 800, notes: undefined }, engineer),
@@ -281,7 +341,7 @@ describe('MixesService.update', () => {
       id: 'm1',
       voidedAt: null,
       discardedAt: null,
-      actionLogs: { none: { voidedAt: null } },
+      uses: { none: { application: { voidedAt: null } } },
     });
     expect(args.data.products.deleteMany).toEqual({});
   });
@@ -324,16 +384,13 @@ describe('MixesService.void', () => {
 });
 
 describe('MixesService.discard', () => {
-  const withCycle = (over: Record<string, unknown> = {}) => ({
-    ...mixRow(over),
-    cycle: { lot: { greenhouseId: 'g1' } },
-  });
+  const withCycle = mixRow;
 
   it('marks what is left as discarded', async () => {
     const { prisma, service } = setup();
     prisma.mix.findUnique.mockResolvedValue(withCycle());
     prisma.mix.update.mockResolvedValue(
-      mixRow({ discardedAt: new Date(), actionLogs: [{ mixLiters: 300 }] }),
+      mixRow({ discardedAt: new Date(), uses: [{ liters: 300 }] }),
     );
 
     const result = await service.discard('m1', engineer);
@@ -365,7 +422,7 @@ describe('MixesService.discard', () => {
   it('refuses a mix already used up', async () => {
     const { prisma, service } = setup();
     prisma.mix.findUnique.mockResolvedValue(
-      withCycle({ actionLogs: [{ mixLiters: 1000 }] }),
+      withCycle({ uses: [{ liters: 1000 }] }),
     );
     await expect(service.discard('m1', engineer)).rejects.toThrow(
       'no queda nada por descartar',

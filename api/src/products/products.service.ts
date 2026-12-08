@@ -250,8 +250,15 @@ export class ProductsService {
       select: { greenhouseId: true },
     });
     if (!lot) throw new NotFoundException('El lote no existe');
-    assertGreenhouse(user, lot.greenhouseId);
+    return this.greenhouseCatalog(lot.greenhouseId, user);
+  }
 
+  /** Active products with their stock in one greenhouse. */
+  async greenhouseCatalog(
+    greenhouseId: string,
+    user: AuthUser,
+  ): Promise<CatalogProduct[]> {
+    assertGreenhouse(user, greenhouseId);
     const products = await this.prisma.product.findMany({
       where: { active: true },
       orderBy: productOrder,
@@ -259,11 +266,11 @@ export class ProductsService {
     });
     const stock = await this.stockByKey(
       products.map((p) => p.id),
-      lot.greenhouseId,
+      greenhouseId,
     );
     return products.map((row) => ({
       ...productInfo(row),
-      stock: stock.get(stockKey(row.id, lot.greenhouseId)) ?? 0,
+      stock: stock.get(stockKey(row.id, greenhouseId)) ?? 0,
     }));
   }
 

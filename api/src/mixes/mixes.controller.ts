@@ -3,50 +3,60 @@ import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { uuidParam } from '../common/schemas.js';
 import type { CatalogProduct } from '../products/products.service.js';
+import type { MixApplicationResponse } from './mix-application.response.js';
+import { MixApplicationsService } from './mix-applications.service.js';
 import type { MixResponse } from './mix.response.js';
 import {
   type CreateMix,
+  type CreateMixApplication,
+  createMixApplicationSchema,
   createMixSchema,
   type UpdateMix,
+  type UpdateMixApplication,
+  updateMixApplicationSchema,
   updateMixSchema,
   type VoidMix,
   voidMixSchema,
 } from './mixes.schemas.js';
 import {
-  type CycleMixes,
+  type GreenhouseCylinders,
   type MixDetail,
   MixesService,
 } from './mixes.service.js';
 
-/** Mixes for «Fertilización» (PLAN §15). */
+/** Cylinders and their applications for «Fertilización» (PLAN §15). */
 @Controller()
 export class MixesController {
-  constructor(private readonly mixes: MixesService) {}
+  constructor(
+    private readonly mixes: MixesService,
+    private readonly applications: MixApplicationsService,
+  ) {}
 
-  @Get('cycles/:cycleId/mixes')
-  list(
-    @Param('cycleId', { schema: uuidParam }) cycleId: string,
+  @Get('greenhouses/:greenhouseId/cylinders')
+  cylinders(
+    @Param('greenhouseId', { schema: uuidParam }) greenhouseId: string,
     @CurrentUser() user: AuthUser,
-  ): Promise<CycleMixes> {
-    return this.mixes.list(cycleId, user);
+  ): Promise<GreenhouseCylinders> {
+    return this.mixes.cylinders(greenhouseId, user);
   }
 
-  /** Products a mix can take, with their stock in the lot's greenhouse. */
-  @Get('lots/:lotId/mix-products')
+  /** Products a filling can take, with their stock in the greenhouse. */
+  @Get('greenhouses/:greenhouseId/mix-products')
   catalog(
-    @Param('lotId', { schema: uuidParam }) lotId: string,
+    @Param('greenhouseId', { schema: uuidParam }) greenhouseId: string,
     @CurrentUser() user: AuthUser,
   ): Promise<CatalogProduct[]> {
-    return this.mixes.catalog(lotId, user);
+    return this.mixes.catalog(greenhouseId, user);
   }
 
-  @Post('cycles/:cycleId/mixes')
+  /** «Llenar» a cylinder. */
+  @Post('greenhouses/:greenhouseId/mixes')
   create(
-    @Param('cycleId', { schema: uuidParam }) cycleId: string,
+    @Param('greenhouseId', { schema: uuidParam }) greenhouseId: string,
     @Body({ schema: createMixSchema }) body: CreateMix,
     @CurrentUser() user: AuthUser,
   ): Promise<MixResponse> {
-    return this.mixes.create(cycleId, body, user);
+    return this.mixes.create(greenhouseId, body, user);
   }
 
   @Get('mixes/:id')
@@ -83,5 +93,58 @@ export class MixesController {
     @CurrentUser() user: AuthUser,
   ): Promise<MixResponse> {
     return this.mixes.void(id, body.reason, user);
+  }
+
+  /** Newest first. */
+  @Get('greenhouses/:greenhouseId/mix-applications')
+  listApplications(
+    @Param('greenhouseId', { schema: uuidParam }) greenhouseId: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<MixApplicationResponse[]> {
+    return this.applications.list(greenhouseId, user);
+  }
+
+  @Post('greenhouses/:greenhouseId/mix-applications')
+  createApplication(
+    @Param('greenhouseId', { schema: uuidParam }) greenhouseId: string,
+    @Body({ schema: createMixApplicationSchema }) body: CreateMixApplication,
+    @CurrentUser() user: AuthUser,
+  ): Promise<MixApplicationResponse> {
+    return this.applications.create(greenhouseId, body, user);
+  }
+
+  @Get('mix-applications/:id')
+  findApplication(
+    @Param('id', { schema: uuidParam }) id: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<MixApplicationResponse> {
+    return this.applications.findOne(id, user);
+  }
+
+  @Patch('mix-applications/:id')
+  updateApplication(
+    @Param('id', { schema: uuidParam }) id: string,
+    @Body({ schema: updateMixApplicationSchema }) body: UpdateMixApplication,
+    @CurrentUser() user: AuthUser,
+  ): Promise<MixApplicationResponse> {
+    return this.applications.update(id, body, user);
+  }
+
+  /** Voids it and its logs; its liters go back to the cylinders. */
+  @Post('mix-applications/:id/void')
+  voidApplication(
+    @Param('id', { schema: uuidParam }) id: string,
+    @Body({ schema: voidMixSchema }) body: VoidMix,
+    @CurrentUser() user: AuthUser,
+  ): Promise<MixApplicationResponse> {
+    return this.applications.void(id, body.reason, user);
+  }
+
+  @Post('mix-applications/:id/restore')
+  restoreApplication(
+    @Param('id', { schema: uuidParam }) id: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<MixApplicationResponse> {
+    return this.applications.restore(id, user);
   }
 }
