@@ -61,15 +61,22 @@ describe('Carmen Alto shape', () => {
   ).greenhouses;
   const bed = (n: number) => carmen.beds.find((b) => b.lot.number === n)!;
 
-  it('places 1–6 in two columns with 7 beside 6 and 8, 9 behind 2', () => {
-    expect(bed(1).x).toBeLessThan(bed(2).x);
-    expect(bed(1).z).toBeLessThan(bed(3).z);
-    expect(bed(3).z).toBeLessThan(bed(5).z);
-    expect(bed(7).x).toBeGreaterThan(bed(6).x);
-    expect(bed(7).z).toBeCloseTo(bed(6).z);
-    expect(bed(8).x).toBeCloseTo(bed(2).x);
+  it('places 5, 3, 1 behind 6, 4, 2 with 7 beside 2 and 8, 9 behind 1', () => {
+    for (const [back, front] of [
+      [5, 6],
+      [3, 4],
+      [1, 2],
+    ]) {
+      expect(bed(back).x).toBeCloseTo(bed(front).x);
+      expect(bed(back).z).toBeLessThan(bed(front).z);
+    }
+    expect(bed(5).x).toBeLessThan(bed(3).x);
+    expect(bed(3).x).toBeLessThan(bed(1).x);
+    expect(bed(7).x).toBeGreaterThan(bed(2).x);
+    expect(bed(7).z).toBeCloseTo(bed(2).z);
+    expect(bed(8).x).toBeCloseTo(bed(1).x);
     expect(bed(9).z).toBeLessThan(bed(8).z);
-    expect(bed(8).z).toBeLessThan(bed(2).z);
+    expect(bed(8).z).toBeLessThan(bed(1).z);
   });
 
   it('keeps lots apart and inside the greenhouse', () => {

@@ -81,13 +81,13 @@ const LOT = { width: 6, depth: 8 } as const;
  * line where the side strip and lot 7 start, an aisle away from it.
  */
 const CA = (() => {
-  const col = (LOT.width + BED.gap) / 2;
-  const row = LOT.depth + BED.gap;
-  const houseWidth = 2 * LOT.width + BED.gap + 1.2;
-  const houseDepth = 3 * LOT.depth + 2 * BED.gap + 1.2;
+  const col = LOT.width + BED.gap;
+  const row = (LOT.depth + BED.gap) / 2;
+  const houseWidth = 3 * LOT.width + 2 * BED.gap + 1.2;
+  const houseDepth = 2 * LOT.depth + BED.gap + 1.2;
   const side = houseWidth / 2 + BED.aisle;
   const behind = -houseDepth / 2 - BED.aisle - LOT.depth / 2;
-  // Along the side: the back of lot 2, its middle, and an aisle before 7.
+  // Along the side: the back of lot 1, its middle, and an aisle before 7.
   const sideBack = -row - LOT.depth / 2;
   const sideMid = -row;
   const sideEnd = row - LOT.depth / 2 - BED.aisle;
@@ -129,26 +129,27 @@ const SHAPES: Record<string, ColumnShape | PlacedShape> = {
       { lot: 1, length: LOT.depth },
     ],
   },
-  // One big house with lots 1–6 in two columns (1 and 2 at the back). Beside
-  // it, a green-roofed shed against lot 2, a narrow strip of plants with no
-  // lot and, in front of that, lot 7 in the open. Lots 8 and 9 lie in the
-  // open behind the house, over the column of 2, with the water tank beside 8.
+  // One big house with lots 1–6 in three columns and two rows: 5, 3, 1 at
+  // the back and 6, 4, 2 in front. Beside it, a green-roofed shed against
+  // lot 1, a narrow strip of plants with no lot and, in front of that, lot 7
+  // in the open beside 2. Lots 8 and 9 lie in the open behind the house, over
+  // the column of 1, with the water tank beside 8.
   'Carmen Alto': {
     kind: 'placed',
     lots: [
-      { lot: 1, x: -CA.col, z: -CA.row },
-      { lot: 2, x: CA.col, z: -CA.row },
-      { lot: 3, x: -CA.col, z: 0 },
-      { lot: 4, x: CA.col, z: 0 },
-      { lot: 5, x: -CA.col, z: CA.row },
-      { lot: 6, x: CA.col, z: CA.row },
+      { lot: 1, x: CA.col, z: -CA.row },
+      { lot: 2, x: CA.col, z: CA.row },
+      { lot: 3, x: 0, z: -CA.row },
+      { lot: 4, x: 0, z: CA.row },
+      { lot: 5, x: -CA.col, z: -CA.row },
+      { lot: 6, x: -CA.col, z: CA.row },
       { lot: 7, x: CA.side + LOT.width / 2, z: CA.row },
       { lot: 8, x: CA.col, z: CA.behind },
-      { lot: 9, x: CA.col, z: CA.behind - CA.row },
+      { lot: 9, x: CA.col, z: CA.behind - LOT.depth - BED.gap },
     ],
     floors: [{ x: 0, z: 0, width: CA.houseWidth, depth: CA.houseDepth }],
     features: [
-      // Against the big house, along the back half of lot 2: a shed with a
+      // Against the big house, along the back half of lot 1: a shed with a
       // green roof, filling the aisle up to the strip of plants.
       {
         kind: 'shed',
@@ -157,7 +158,7 @@ const SHAPES: Record<string, ColumnShape | PlacedShape> = {
         width: BED.aisle,
         depth: CA.sideMid - CA.sideBack,
       },
-      // The strip with no lot beside 2 and 4, up to an aisle before 7: plants.
+      // The strip with no lot beside 1, up to an aisle before 7: plants.
       {
         kind: 'plants',
         x: CA.side + 1.5,
