@@ -9,6 +9,7 @@ import { relativeDay } from '../../../../shared/peru-date';
 import { PhaseBarComponent } from '../../components/phase-bar.component';
 import type { LotSummary } from '../../models/lot.model';
 import { LotsService } from '../../services/lots.service';
+import { lotLabel, lotName } from '../../models/lot-name';
 
 interface GreenhouseGroup {
   id: string;
@@ -47,4 +48,6 @@ export class OverviewComponent {
   });
 
   protected readonly relativeDay = relativeDay;
+  protected readonly lotLabel = lotLabel;
+  protected readonly lotName = lotName;
 }

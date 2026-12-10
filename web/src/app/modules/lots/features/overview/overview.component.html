@@ -48,7 +48,12 @@
               </span>
 
               <span class="min-w-0 flex-1">
-                <span class="sr-only">Lote {{ lot.number }}.</span>
+                <span class="sr-only">{{ lotLabel(lot) }}.</span>
+                @if (lotName(lot); as name) {
+                  <span class="block truncate text-xs text-muted-foreground" aria-hidden="true">{{
+                    name
+                  }}</span>
+                }
                 @if (lot.cycle; as cycle) {
                   <span class="block font-medium">{{ cycle.phase?.name ?? 'Sin registros' }}</span>
                   <app-phase-bar class="mt-1.5" [order]="cycle.phase?.order ?? null" />

@@ -44,6 +44,7 @@ import type {
 import type { CatalogProduct } from '../../models/product.model';
 import { LotsService } from '../../services/lots.service';
 import { LoadErrorComponent } from '../../../../shared/ui/load-error.component';
+import { lotNoun } from '../../models/lot-name';
 
 /** Value of the "Otra acción" option in the action select. */
 const OTHER = 'other';
@@ -115,6 +116,7 @@ export class RegisterLogComponent {
   });
 
   protected readonly OTHER = OTHER;
+  protected readonly lotNoun = lotNoun;
   protected readonly fertilizerResults = Object.entries(FERTILIZER_RESULTS);
   protected readonly today = todayInPeru();
   protected readonly saving = signal(false);

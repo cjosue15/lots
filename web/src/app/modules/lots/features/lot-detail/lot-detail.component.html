@@ -17,7 +17,7 @@
     <app-load-error class="mt-4 block" what="el lote" [error]="error" (retry)="lot.reload()" />
   } @else if (lot.value(); as lot) {
     <p class="mt-3 text-sm text-muted-foreground">{{ lot.greenhouse.name }}</p>
-    <h1 class="text-2xl font-semibold">Lote {{ lot.number }}</h1>
+    <h1 class="text-2xl font-semibold">{{ lotLabel(lot) }}</h1>
 
     @if (lot.cycle; as cycle) {
       <!-- Active cycle -->

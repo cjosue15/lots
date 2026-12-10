@@ -24,6 +24,7 @@ import { LogListComponent } from '../../components/log-list.component';
 import { PhaseBarComponent, TOTAL_PHASES } from '../../components/phase-bar.component';
 import { LotsService } from '../../services/lots.service';
 import { LoadErrorComponent } from '../../../../shared/ui/load-error.component';
+import { lotLabel } from '../../models/lot-name';
 
 @Component({
   selector: 'app-lot-detail',
@@ -99,6 +100,7 @@ export class LotDetailComponent {
   });
 
   protected readonly formatDay = formatDay;
+  protected readonly lotLabel = lotLabel;
   protected readonly relativeDay = relativeDay;
   protected readonly totalPhases = TOTAL_PHASES;
 

@@ -24,7 +24,7 @@
     <section hlmCard class="mt-3 shadow-sm">
       <div hlmCardHeader>
         <p hlmCardDescription>
-          {{ data.lot.greenhouse.name }}, lote {{ data.lot.number }}
+          {{ data.lot.greenhouse.name }}, {{ lotNoun(data.lot) }}
           @if (data.cycle; as cycle) {
             , ciclo {{ cycle.number }}
           }
